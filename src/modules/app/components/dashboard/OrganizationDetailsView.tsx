@@ -9,6 +9,12 @@ import {
   CardBody,
   CardHeader,
   Chip,
+  Input,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
   Spinner,
   Tab,
   Tabs,
@@ -41,7 +47,29 @@ const SUB_STATUS_LABEL: Record<string, string> = {
 import { SeverityIndicator } from "../dashboard/SeverityIndicator";
 
 type OrgSection = "resumen" | "denuncias" | "plan" | "miembros" | "analitica";
-type MemberRole = "ADMIN" | "MEMBER";
+type MemberRole = "ADMIN" | "MEMBER" | "VIEWER";
+
+const ROLE_LABEL: Record<MemberRole, string> = {
+  ADMIN: "Administrador",
+  MEMBER: "Investigador",
+  VIEWER: "Observador",
+};
+
+interface OrgInvitation {
+  id: string;
+  email: string;
+  role: MemberRole;
+  expiresAt: string | null;
+  isExpired: boolean;
+}
+
+/** Credenciales temporales para entregar al cliente (se muestran una sola vez). */
+interface IssuedCredentials {
+  title: string;
+  email: string;
+  password: string | null;
+  note: string;
+}
 type BillingCycle = "MONTHLY" | "YEARLY";
 
 interface OrganizationDetailsViewProps {
@@ -121,7 +149,8 @@ type ReportsFilterTab = "active" | "archived" | "closed";
 type PendingAction =
   | { type: "pause-subscription" | "resume-subscription" | "cancel-subscription"; subscriptionId: number }
   | { type: "change-plan"; targetPlan: PlanType }
-  | { type: "remove-member"; memberId: string; memberName: string };
+  | { type: "remove-member"; memberId: string; memberName: string }
+  | { type: "reset-password"; memberId: string; memberName: string; memberEmail: string };
 
 export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) {
   const { organization, stats } = data;
@@ -142,6 +171,14 @@ export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) 
   const [members, setMembers] = useState<OrgMember[]>([]);
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [loadingMembers, setLoadingMembers] = useState(false);
+  const [invitations, setInvitations] = useState<OrgInvitation[]>([]);
+  const [newMember, setNewMember] = useState<{ email: string; name: string; role: MemberRole }>({
+    email: "",
+    name: "",
+    role: "ADMIN",
+  });
+  const [addingMember, setAddingMember] = useState(false);
+  const [credentials, setCredentials] = useState<IssuedCredentials | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [targetBillingCycle, setTargetBillingCycle] = useState<BillingCycle>("MONTHLY");
@@ -154,7 +191,8 @@ export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) 
 
   const membersSummary = useMemo(() => {
     const admins = members.filter((m) => m.role === "ADMIN").length;
-    return { admins, investigators: Math.max(0, members.length - admins), total: members.length };
+    const investigators = members.filter((m) => m.role === "MEMBER").length;
+    return { admins, investigators, total: members.length };
   }, [members]);
 
   // Switching tabs used router.replace(), which — since this route has no
@@ -193,12 +231,17 @@ export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) 
   const loadMembers = useCallback(async () => {
     setLoadingMembers(true);
     try {
-      const res = await fetch(`/api/organization/${organization.id}/members`, { cache: "no-store" });
+      const [res, invRes] = await Promise.all([
+        fetch(`/api/organization/${organization.id}/members`, { cache: "no-store" }),
+        fetch(`/api/organization/${organization.id}/invitations`, { cache: "no-store" }),
+      ]);
       if (!res.ok) throw new Error();
       setMembers((await res.json())?.members || []);
+      setInvitations(invRes.ok ? (await invRes.json())?.invitations || [] : []);
     } catch {
       showError("No se pudieron cargar los miembros");
       setMembers([]);
+      setInvitations([]);
     } finally {
       setLoadingMembers(false);
     }
@@ -303,6 +346,55 @@ export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) 
     router.push(`/app/reports/${reportId}`);
   };
 
+  const addMember = async (input: { email: string; name?: string; role: MemberRole }) => {
+    if (!input.email.trim()) {
+      showError("Escribe el correo de la persona");
+      return;
+    }
+    setAddingMember(true);
+    try {
+      const res = await fetch(`/api/superadmin/organizations/${organization.id}/members`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload?.error || "No se pudo agregar el miembro");
+      setNewMember({ email: "", name: "", role: "ADMIN" });
+      setCredentials({
+        title: payload.alreadyMember ? "Acceso actualizado" : "Acceso creado",
+        email: payload.email,
+        password: payload.tempPassword ?? null,
+        note: payload.tempPassword
+          ? "Se creó la cuenta con esta contraseña temporal. Envíasela al cliente: puede cambiarla luego en Perfil."
+          : "La persona ya tenía cuenta: entra con su contraseña de siempre. Si no la recuerda, usa “Restablecer contraseña”.",
+      });
+      await loadMembers();
+    } catch (error) {
+      showError(error instanceof Error ? error.message : "No se pudo agregar el miembro");
+    } finally {
+      setAddingMember(false);
+    }
+  };
+
+  const resendInvitation = async (invitationId: string) => {
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/organization/${organization.id}/invitations/${invitationId}/resend`, {
+        method: "POST",
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload?.error || "No se pudo reenviar la invitación");
+      if (payload.emailSent) showSuccess("Invitación reenviada. El nuevo enlace vence en 7 días.");
+      else showError(`No se pudo enviar el correo. Enlace para compartir: ${payload.acceptUrl}`);
+      await loadMembers();
+    } catch (error) {
+      showError(error instanceof Error ? error.message : "No se pudo reenviar la invitación");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const changeMemberRole = async (memberId: string, role: MemberRole) => {
     setActionLoading(true);
     try {
@@ -326,7 +418,20 @@ export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) 
     if (!pendingAction) return;
     setActionLoading(true);
     try {
-      if (pendingAction.type === "remove-member") {
+      if (pendingAction.type === "reset-password") {
+        const res = await fetch(
+          `/api/superadmin/organizations/${organization.id}/members/${pendingAction.memberId}/password`,
+          { method: "POST" },
+        );
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(payload?.error || "No se pudo cambiar la contraseña");
+        setCredentials({
+          title: "Contraseña restablecida",
+          email: payload.email,
+          password: payload.tempPassword,
+          note: "La contraseña anterior dejó de funcionar y se cerraron sus sesiones abiertas. Envíale esta contraseña temporal; puede cambiarla luego en Perfil.",
+        });
+      } else if (pendingAction.type === "remove-member") {
         const res = await fetch(`/api/organization/${organization.id}/remove-member`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -394,6 +499,14 @@ export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) 
 
   const confirmMeta = useMemo(() => {
     if (!pendingAction) return null;
+    if (pendingAction.type === "reset-password") {
+      return {
+        title: "Restablecer contraseña",
+        description: `Se generará una contraseña temporal para ${pendingAction.memberName} (${pendingAction.memberEmail}). La actual dejará de funcionar y se cerrarán sus sesiones abiertas. La verás una sola vez para enviársela.`,
+        confirmLabel: "Generar contraseña",
+        riskLevel: "medium" as const,
+      };
+    }
     if (pendingAction.type === "remove-member") {
       return {
         title: "Eliminar miembro",
@@ -762,9 +875,12 @@ export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) 
                         <div key={member.id} className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 rounded-xl border border-default-200 p-3">
                           <User name={name} description={member.user.email} avatarProps={{ name: name.charAt(0).toUpperCase(), size: "sm" }} />
                           <div className="flex flex-wrap items-center gap-2">
-                            <Chip size="sm" color={member.role === "ADMIN" ? "primary" : "default"} variant="flat">{member.role}</Chip>
+                            <Chip size="sm" color={member.role === "ADMIN" ? "primary" : "default"} variant="flat">{ROLE_LABEL[member.role] ?? member.role}</Chip>
                             <Button size="sm" variant="flat" onPress={() => changeMemberRole(member.id, member.role === "ADMIN" ? "MEMBER" : "ADMIN")} isDisabled={actionLoading}>
-                              Cambiar a {member.role === "ADMIN" ? "MEMBER" : "ADMIN"}
+                              Cambiar a {member.role === "ADMIN" ? ROLE_LABEL.MEMBER : ROLE_LABEL.ADMIN}
+                            </Button>
+                            <Button size="sm" variant="flat" onPress={() => setPendingAction({ type: "reset-password", memberId: member.id, memberName: name, memberEmail: member.user.email })} isDisabled={actionLoading}>
+                              Restablecer contraseña
                             </Button>
                             <Button size="sm" color="danger" variant="light" onPress={() => setPendingAction({ type: "remove-member", memberId: member.id, memberName: name })} isDisabled={actionLoading}>
                               Eliminar
@@ -776,6 +892,91 @@ export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) 
                     {members.length === 0 && <p className="text-sm text-default-500">No hay miembros en esta organización.</p>}
                   </div>
                 )}
+              </CardBody>
+            </Card>
+
+            {invitations.length > 0 && (
+              <Card className="border border-ev-line bg-white">
+                <CardHeader>
+                  <div>
+                    <h3 className="font-semibold text-ev-night">Invitaciones sin aceptar</h3>
+                    <p className="text-xs text-default-500">
+                      Si el enlace venció, reenvíalo o da acceso de inmediato (no depende del correo).
+                    </p>
+                  </div>
+                </CardHeader>
+                <CardBody className="space-y-2">
+                  {invitations.map((inv) => (
+                    <div key={inv.id} className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 rounded-xl border border-default-200 p-3">
+                      <div>
+                        <p className="text-sm font-medium text-ev-night">{inv.email}</p>
+                        <p className="text-xs text-default-500">
+                          {ROLE_LABEL[inv.role] ?? inv.role}
+                          {inv.expiresAt && ` · ${inv.isExpired ? "venció" : "vence"} el ${new Date(inv.expiresAt).toLocaleDateString("es-CO")}`}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {inv.isExpired && <Chip size="sm" color="danger" variant="flat">Vencida</Chip>}
+                        <Button size="sm" variant="flat" onPress={() => resendInvitation(inv.id)} isDisabled={actionLoading}>
+                          Reenviar invitación
+                        </Button>
+                        <Button size="sm" color="primary" onPress={() => addMember({ email: inv.email, role: inv.role })} isLoading={addingMember}>
+                          Dar acceso ya
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </CardBody>
+              </Card>
+            )}
+
+            <Card className="border border-ev-line bg-white">
+              <CardHeader>
+                <div>
+                  <h3 className="font-semibold text-ev-night">Agregar miembro</h3>
+                  <p className="text-xs text-default-500">
+                    Da acceso inmediato sin invitación. Si la persona no tiene cuenta, se crea con una contraseña temporal para enviársela.
+                  </p>
+                </div>
+              </CardHeader>
+              <CardBody>
+                <form
+                  className="grid grid-cols-1 md:grid-cols-[2fr_2fr_1fr_auto] gap-3 items-end"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addMember(newMember);
+                  }}
+                >
+                  <Input
+                    size="sm"
+                    type="email"
+                    label="Correo"
+                    value={newMember.email}
+                    onValueChange={(v) => setNewMember((m) => ({ ...m, email: v }))}
+                    isRequired
+                  />
+                  <Input
+                    size="sm"
+                    label="Nombre (opcional)"
+                    value={newMember.name}
+                    onValueChange={(v) => setNewMember((m) => ({ ...m, name: v }))}
+                  />
+                  <label className="flex flex-col gap-1 text-xs text-default-500">
+                    Rol
+                    <select
+                      className="h-10 rounded-lg border border-default-200 bg-white px-2 text-sm text-ev-night"
+                      value={newMember.role}
+                      onChange={(e) => setNewMember((m) => ({ ...m, role: e.target.value as MemberRole }))}
+                    >
+                      <option value="ADMIN">{ROLE_LABEL.ADMIN}</option>
+                      <option value="MEMBER">{ROLE_LABEL.MEMBER}</option>
+                      <option value="VIEWER">{ROLE_LABEL.VIEWER}</option>
+                    </select>
+                  </label>
+                  <Button type="submit" color="primary" isLoading={addingMember}>
+                    Dar acceso
+                  </Button>
+                </form>
               </CardBody>
             </Card>
           </div>
@@ -800,6 +1001,59 @@ export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) 
           </div>
         </Tab>
       </Tabs>
+
+      <Modal isOpen={Boolean(credentials)} onClose={() => setCredentials(null)} isDismissable={false}>
+        <ModalContent>
+          {credentials && (
+            <>
+              <ModalHeader>{credentials.title}</ModalHeader>
+              <ModalBody className="space-y-3">
+                <p className="text-sm text-default-600">{credentials.note}</p>
+                <div className="rounded-xl border border-ev-line bg-slate-50 p-3 text-sm">
+                  <p><span className="text-default-500">Entrar en:</span> {origin}/auth/sign-in</p>
+                  <p><span className="text-default-500">Usuario:</span> {credentials.email}</p>
+                  {credentials.password && (
+                    <p>
+                      <span className="text-default-500">Contraseña temporal:</span>{" "}
+                      <code className="font-mono font-semibold">{credentials.password}</code>
+                    </p>
+                  )}
+                </div>
+                {credentials.password && (
+                  <p className="text-xs text-amber-700">No se volverá a mostrar. Cópiala antes de cerrar.</p>
+                )}
+              </ModalBody>
+              <ModalFooter>
+                <Button
+                  variant="flat"
+                  onPress={async () => {
+                    const text = [
+                      `Acceso a EthicVoice · ${organization.name}`,
+                      `Entrar en: ${origin}/auth/sign-in`,
+                      `Usuario: ${credentials.email}`,
+                      credentials.password ? `Contraseña temporal: ${credentials.password}` : null,
+                      credentials.password ? "Te recomendamos cambiarla en Perfil después de entrar." : null,
+                    ]
+                      .filter(Boolean)
+                      .join("\n");
+                    try {
+                      await navigator.clipboard.writeText(text);
+                      showSuccess("Mensaje copiado");
+                    } catch {
+                      showError("No se pudo copiar; selecciona el texto manualmente");
+                    }
+                  }}
+                >
+                  Copiar mensaje para el cliente
+                </Button>
+                <Button color="primary" onPress={() => setCredentials(null)}>
+                  Listo
+                </Button>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
 
       {pendingAction && confirmMeta && (
         <ConfirmActionModal

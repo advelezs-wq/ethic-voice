@@ -262,12 +262,20 @@ export function OrganizationProvider({
             }
           } catch {}
 
-          // If no DB orgs, mark setup as incomplete so onboarding can proceed
+          // If no DB orgs, mark setup as incomplete so onboarding can proceed.
+          // Also drop the persisted list: localStorage keeps the previous
+          // session's organizations (e.g. a superadmin who then signs in as a
+          // client on the same browser), and onboarding trusted that stale list,
+          // bouncing between /app/onboarding and /app forever.
           if (!data.organizations || data.organizations.length === 0) {
             setHasCompletedSetup(false);
+            setOrganizations([]);
+            setCurrentOrganization(null);
           }
         } else {
           setDbOrgs([]);
+          setOrganizations([]);
+          setCurrentOrganization(null);
         }
       } catch {
         setDbOrgs([]);

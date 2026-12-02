@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { useClerk } from "@clerk/nextjs";
 import { useOrganization } from "@/modules/app/hooks/useOrganization";
 import { OnboardingLayout } from "./OnboardingLayout";
 import { WelcomeStep } from "./steps/WelcomeStep";
@@ -79,6 +80,26 @@ export function OnboardingClient() {
     });
   const [isCreatingOrganization, setIsCreatingOrganization] = useState(false);
   const [redirectChecked, setRedirectChecked] = useState(false);
+  const { signOut } = useClerk();
+  const [expiredInvites, setExpiredInvites] = useState<string[]>([]);
+
+  // Persona invitada cuyo enlace venció: no debe crear otra organización.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/users/org-status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d || d.dbHasOrganizations) return;
+        const names = (d.expiredInvitations || []).map(
+          (i: { organizationName: string }) => i.organizationName
+        );
+        setExpiredInvites(names);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [organizationData, setOrganizationData] = useState<{
     organizationName: string;
     description?: string;
@@ -143,6 +164,36 @@ export function OnboardingClient() {
           <p className="text-slate-500">
             Redirigiendo a tu espacio de trabajo...
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (expiredInvites.length > 0) {
+    return (
+      <div className="min-h-screen bg-ev-paper flex items-center justify-center px-6">
+        <div className="max-w-md text-center">
+          <h2 className="text-xl font-semibold text-ev-night mb-3">
+            Tu invitación venció
+          </h2>
+          <p className="text-slate-600 mb-2">
+            Te invitaron a <strong>{expiredInvites.join(", ")}</strong>, pero el
+            enlace de la invitación ya no es válido.
+          </p>
+          <p className="text-slate-600 mb-6">
+            Pídele a quien te invitó que la reenvíe, o escríbenos a{" "}
+            <a className="underline" href="mailto:info@ethicvoice.co">
+              info@ethicvoice.co
+            </a>{" "}
+            y te damos acceso.
+          </p>
+          <button
+            type="button"
+            className="rounded-full border border-ev-line px-5 py-2 text-sm text-ev-night hover:bg-white"
+            onClick={() => signOut({ redirectUrl: "/auth/sign-in" })}
+          >
+            Cerrar sesión
+          </button>
         </div>
       </div>
     );

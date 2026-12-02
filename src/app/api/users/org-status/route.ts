@@ -293,6 +293,27 @@ export async function GET() {
       console.error("⚠️ [ORG-STATUS] Auto-accept invitation failed:", error);
     }
 
+    // 3c. Invitaciones vencidas: el onboarding le explica a la persona que debe
+    // pedir que se la reenvíen, en vez de ofrecerle crear otra organización.
+    let expiredInvitations: Array<{ organizationName: string }> = [];
+    try {
+      const userEmail = debugData.adminStatus.email;
+      if (debugData.databaseOrganizations.length === 0 && userEmail) {
+        const expired = await prisma.organizationInvitation.findMany({
+          where: {
+            email: { equals: userEmail, mode: "insensitive" },
+            status: "pending",
+            expiresAt: { lte: new Date() },
+          },
+          select: { organization: { select: { name: true } } },
+          take: 5,
+        });
+        expiredInvitations = expired.map((i) => ({ organizationName: i.organization.name }));
+      }
+    } catch (error) {
+      console.error("⚠️ [ORG-STATUS] Expired invitation lookup failed:", error);
+    }
+
     // 4. Check subscriptions
     try {
       const subscriptions = await prisma.subscription.findMany({
@@ -460,6 +481,7 @@ export async function GET() {
       dbUserExists: debugData.syncStatus.databaseUserExists,
       dbHasOrganizations: dbHasOrganizations,
       clerkHasOrganizations: debugData.syncStatus.clerkHasOrgs,
+      expiredInvitations,
       debug: debugData,
     });
   } catch (error) {

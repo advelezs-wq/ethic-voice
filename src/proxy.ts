@@ -154,7 +154,7 @@ const clerkHandler = clerkMiddleware(async (auth, req) => {
     //    Skip for unrestricted routes (e.g., onboarding bootstrap APIs) to avoid deadlocks
     if (!isUnrestrictedRoute(req)) {
       try {
-        const statusUrl = new URL("/api/users/org-status", req.url);
+        const statusUrl = new URL("/api/users/org-status?gate=1", req.url);
         const res = await fetch(statusUrl.toString(), {
           headers: { cookie: req.headers.get("cookie") || "" },
         });
@@ -196,7 +196,7 @@ const clerkHandler = clerkMiddleware(async (auth, req) => {
       const isAppPage =
         pathname.startsWith("/app") && !pathname.startsWith("/api/");
       if (isAppPage && !isOnboardingPath) {
-        const statusUrl = new URL("/api/users/org-status", req.url);
+        const statusUrl = new URL("/api/users/org-status?gate=1", req.url);
         const res = await fetch(statusUrl.toString(), {
           headers: { cookie: req.headers.get("cookie") || "" },
         });

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth, currentUser, clerkClient, createClerkClient } from "@clerk/nextjs/server";
+import { auth, clerkClient, createClerkClient } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { getOrganizationPlanInfo } from "@/modules/core/utils/subscription.utils";
 import {
   getPlanPermissions,
@@ -124,6 +125,16 @@ export async function checkPlanRestrictions(
       return null;
     }
 
+    const pathname = req.nextUrl.pathname;
+    const restriction = getRouteRestriction(pathname);
+
+    if (!restriction) {
+      // No plan restrictions for this route
+      return null;
+    }
+
+    // Only now (restricted route) ask Clerk who the user is: doing it first
+    // cost a Clerk Backend API call on every single request.
     // Check if user is super admin - they bypass all plan restrictions
     // Avoid throwing if Clerk context isn't available on edge
     try {
@@ -139,13 +150,6 @@ export async function checkPlanRestrictions(
       // Silently continue with normal plan checks
     }
 
-    const pathname = req.nextUrl.pathname;
-    const restriction = getRouteRestriction(pathname);
-
-    if (!restriction) {
-      // No plan restrictions for this route
-      return null;
-    }
 
     // Get organization ID from request (could be from params, query, or body)
     let orgId: string | null = null;

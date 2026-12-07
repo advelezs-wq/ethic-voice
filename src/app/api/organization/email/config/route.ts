@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { getOrganizationPlanInfo } from "@/modules/core/utils/subscription.utils";
 import { resolveOrgId } from "@/modules/core/utils/org-resolver";
 import { EmailAccountService } from "@/modules/app/services/email-account.service";

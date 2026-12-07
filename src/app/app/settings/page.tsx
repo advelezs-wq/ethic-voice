@@ -1,4 +1,5 @@
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { redirect } from "next/navigation";
 import { getUserPermissions } from "@/modules/core/utils/permissions";
 import { SystemSettingsContent } from "@/modules/app/components/settings/SystemSettingsContent";

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextRequest, NextResponse } from "next/server";
-import { currentUser } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { backgroundProcessor } from "@/modules/app/lib/background-processor";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { verifyCronOrAdminRequest } from "@/lib/security/cron-auth";

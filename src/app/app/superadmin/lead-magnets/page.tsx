@@ -1,5 +1,5 @@
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
-import { currentUser } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { redirect } from "next/navigation";
 import LeadMagnetsManager from "@/modules/app/components/dashboard/super-admin/LeadMagnetsManager";
 import { SuperAdminPanelShell } from "@/modules/app/components/dashboard/super-admin/SuperAdminPanelShell";

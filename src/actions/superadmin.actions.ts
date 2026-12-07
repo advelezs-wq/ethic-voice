@@ -1,7 +1,8 @@
 "use server";
 
 import { safeAction } from "@/lib/actions/safe-action";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import prisma from "@/modules/prisma/lib/prisma";
 import { getDashboardStats } from "./analytics.actions";
 import { getTeamPerformance } from "./team.actions";

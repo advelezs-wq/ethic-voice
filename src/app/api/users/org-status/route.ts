@@ -1,4 +1,5 @@
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { clerkClient, createClerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import prisma from "@/modules/prisma/lib/prisma";
@@ -25,12 +26,35 @@ function getClerkClient() {
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const { userId } = await auth();
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // Fast path for the middleware gate (proxy.ts calls this on every
+    // protected request, twice per /app page). It only needs to know whether
+    // the user exists in the DB with at least one organization; answering
+    // that from the DB avoids several Clerk Backend API calls per request,
+    // which under load hit Clerk's rate limit (429) and broke pages.
+    // Users without an organization fall through to the full check below
+    // (pending invitations, superadmin, onboarding).
+    if (new URL(req.url).searchParams.get("gate") === "1") {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { _count: { select: { memberships: true } } },
+      });
+      if (dbUser && dbUser._count.memberships > 0) {
+        return NextResponse.json({
+          gate: true,
+          dbUserExists: true,
+          dbHasOrganizations: true,
+          hasOrganization: true,
+          needsOnboarding: false,
+        });
+      }
     }
 
     console.log(

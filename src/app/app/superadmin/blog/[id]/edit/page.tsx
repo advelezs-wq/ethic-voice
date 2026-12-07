@@ -1,5 +1,5 @@
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
-import { currentUser } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { redirect, notFound } from "next/navigation";
 import prisma from "@/modules/prisma/lib/prisma";
 import { BlogPostForm } from "@/modules/blog/components/BlogPostForm";

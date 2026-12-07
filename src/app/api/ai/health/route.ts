@@ -1,7 +1,8 @@
 import { getQueueStats, submissionQueue, emailQueue } from "@/modules/app/lib/queue/queue-manager";
 import { queueRedisConnection } from "@/modules/app/lib/queue/redis-config";
 import prisma from "@/modules/prisma/lib/prisma";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { NextResponse } from "next/server";
 import { userEmailOf } from "@/modules/core/utils/super-admin";

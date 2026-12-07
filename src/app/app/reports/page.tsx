@@ -7,7 +7,7 @@ import {
 } from "@/actions/reports.actions";
 import { auth } from "@clerk/nextjs/server";
 import { resolveOrgId } from "@/modules/core/utils/org-resolver";
-import { currentUser } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import {
   getUserRoleWithSuperAdmin,
   isSuperAdmin as checkSuperAdmin,

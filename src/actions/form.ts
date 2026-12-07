@@ -3,7 +3,8 @@
 import { safeAction } from "@/lib/actions/safe-action";
 import { formSchema, formSchemaType } from "@/modules/forms/lib/schemas/form";
 import prisma from "@/modules/prisma/lib/prisma";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { resolveOrgId } from "@/modules/core/utils/org-resolver";
 
 class UserNotFoundErr extends Error {}

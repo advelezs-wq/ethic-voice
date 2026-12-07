@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { getOrganizationDetails } from "@/actions/superadmin.actions";
-import { currentUser } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { OrganizationDetailsView } from "@/modules/app/components/dashboard/OrganizationDetailsView";
 import { userEmailOf } from "@/modules/core/utils/super-admin";

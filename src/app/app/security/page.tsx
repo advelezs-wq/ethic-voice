@@ -1,4 +1,5 @@
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { redirect } from "next/navigation";
 import { SecurityDashboard } from "@/modules/app/components/security/SecurityDashboard";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";

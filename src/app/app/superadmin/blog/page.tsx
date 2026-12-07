@@ -1,5 +1,5 @@
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
-import { currentUser } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SuperAdminBlogList } from "@/modules/blog/components/SuperAdminBlogList";

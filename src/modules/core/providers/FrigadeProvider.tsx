@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { currentUser } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { FrigadeConsentClient } from "./FrigadeConsentClient";
 
 export const FrigadeProvider = async ({

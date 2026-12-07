@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import { currentUser } from "@/lib/auth/current-user";
 import { Prisma } from "@prisma/client";
 import { ClientProvider } from "@/modules/core/providers/ClientProvider";
 import prisma from "@/modules/prisma/lib/prisma";

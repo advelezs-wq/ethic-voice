@@ -39,7 +39,17 @@ function writeCache(key: string, value: CachedRole) {
 function fetchRole(orgId: string, key: string): Promise<CachedRole | null> {
   const existing = inflight.get(key);
   if (existing) return existing;
-  const p = fetch(`/api/organization/${orgId}/my-permissions`, { cache: "no-store" })
+  const load = async (): Promise<Response> => {
+    const res = await fetch(`/api/organization/${orgId}/my-permissions`, { cache: "no-store" });
+    // A transient server/auth-provider error must not silently demote an
+    // admin to the investigator view: retry once before giving up.
+    if (res.status >= 500) {
+      await new Promise((r) => setTimeout(r, 1500));
+      return fetch(`/api/organization/${orgId}/my-permissions`, { cache: "no-store" });
+    }
+    return res;
+  };
+  const p = load()
     .then(async (res) => {
       if (!res.ok) return null;
       const data = await res.json();

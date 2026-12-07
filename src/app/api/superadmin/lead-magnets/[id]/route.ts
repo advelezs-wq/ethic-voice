@@ -3,6 +3,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { sanitizeLeadMagnetSlug as sanitizeSlug } from "@/lib/lead-magnets";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 async function assertSuperAdmin() {
   const { userId } = await auth();
@@ -12,7 +13,7 @@ async function assertSuperAdmin() {
       response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     };
   const user = await currentUser();
-  const email = user?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(user) || "";
   if (!email || !isSuperAdmin(email)) {
     return {
       ok: false as const,

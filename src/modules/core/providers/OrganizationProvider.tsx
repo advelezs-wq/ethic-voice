@@ -9,6 +9,7 @@ import { Spinner } from "@heroui/react";
 import { useOrganizationStore } from "@/modules/store/organization.store";
 import { useSubscription } from "./SubscriptionProvider";
 import { isSuperAdmin } from "../utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export function OrganizationProvider({
   children,
@@ -38,9 +39,9 @@ export function OrganizationProvider({
 
   // Memoize super admin check to prevent excessive calls
   const isUserSuperAdmin = useMemo(() => {
-    const userEmail = user?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(user);
     return userLoaded && userEmail && isSuperAdmin(userEmail);
-  }, [user?.primaryEmailAddress?.emailAddress, userLoaded]);
+  }, [userEmailOf(user), userLoaded]);
 
   // Function to handle when user needs to create organization
   const redirectToOnboarding = () => {

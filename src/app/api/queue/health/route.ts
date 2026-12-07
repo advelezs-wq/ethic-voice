@@ -3,6 +3,7 @@ import { auth, currentUser } from '@clerk/nextjs/server';
 import { isSuperAdmin } from '@/modules/core/utils/permissions';
 import { checkQueueHealth, getQueueStats } from '@/modules/app/lib/queue/queue-manager';
 import { testRedisConnections } from '@/modules/app/lib/queue/redis-config';
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function GET() {
   try {
@@ -14,7 +15,7 @@ export async function GET() {
 
     // Get user and check if super admin
     const clerkUser = await currentUser();
-    const userEmail = clerkUser?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(clerkUser);
     
     if (!userEmail || !isSuperAdmin(userEmail)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

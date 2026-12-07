@@ -15,6 +15,7 @@ import Link from "next/link";
 import { generateDemoSuperAdminData } from "../../../services/demo-analytics.service";
 import { SuperAdminPanelShell } from "./SuperAdminPanelShell";
 
+import { unwrap } from "@/lib/actions/action-result";
 // Demo mode flag - set to true to enable demo data
 const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true" || false;
 
@@ -41,7 +42,7 @@ export function SuperAdminDashboard() {
         setOrganizations(demoData.organizations);
         setSystemStats(demoData.systemStats);
       } else {
-        const data = await getAllOrganizationsStats();
+        const data = await unwrap(getAllOrganizationsStats());
         setOrganizations(data.organizations);
         setSystemStats(data.systemStats);
       }

@@ -2,6 +2,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { SecurityDashboard } from "@/modules/app/components/security/SecurityDashboard";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export default async function SecurityPage() {
   // Get authenticated user
@@ -19,7 +20,7 @@ export default async function SecurityPage() {
   }
 
   // Check if user is super admin based on email
-  const userEmail = clerkUser.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(clerkUser);
   if (!userEmail || !isSuperAdmin(userEmail)) {
     redirect("/app"); // Redirect to dashboard if not super admin
   }

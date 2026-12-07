@@ -8,6 +8,8 @@ import { uploadAttachment } from "@/actions/chat.actions";
 import { cn } from "@heroui/react";
 import { useDebounce } from "@/modules/app/hooks/useDebounce";
 
+import { unwrap } from "@/lib/actions/action-result";
+import { showError } from "@/modules/core/utils/safe-toast";
 interface ChatInputProps {
   reportId: number;
   onSendMessage: (
@@ -82,10 +84,20 @@ export function ChatInput({
         const uploadPromises = attachments.map(async (file) => {
           const formData = new FormData();
           formData.append("file", file);
-          return uploadAttachment(formData);
+          formData.append("reportId", String(reportId));
+          return unwrap(uploadAttachment(formData));
         });
 
-        const newUploads = await Promise.all(uploadPromises);
+        let newUploads: Awaited<(typeof uploadPromises)[number]>[];
+        try {
+          newUploads = await Promise.all(uploadPromises);
+        } catch (uploadError) {
+          showError(
+            "No se pudo adjuntar el archivo",
+            uploadError instanceof Error ? uploadError.message : undefined
+          );
+          throw uploadError;
+        }
         allAttachmentIds = [
           ...allAttachmentIds,
           ...newUploads.map((a) => a.id),

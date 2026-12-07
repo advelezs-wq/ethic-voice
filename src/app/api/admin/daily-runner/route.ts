@@ -3,6 +3,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { verifyCronOrAdminRequest } from "@/lib/security/cron-auth";
 import { runDueCharges } from "@/modules/app/services/billing.service";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // Runs 5 downstream tasks sequentially, including process-queue which now
 // waits up to 50s for AI jobs to complete — give the chain room to finish.
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const clerkUser = await currentUser();
-    const userEmail = clerkUser?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(clerkUser);
     if (!userEmail || !isSuperAdmin(userEmail)) {
       return NextResponse.json(
         { error: "Super admin access required" },

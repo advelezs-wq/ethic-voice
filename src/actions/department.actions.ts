@@ -1,5 +1,6 @@
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import {
@@ -11,8 +12,9 @@ import {
 import { revalidatePath } from "next/cache";
 import { resolveOrgId } from "@/modules/core/utils/org-resolver";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
-export async function createDepartment(
+async function createDepartmentImpl(
   orgId: string,
   input: CreateDepartmentInput
 ): Promise<Department> {
@@ -70,7 +72,7 @@ async function assertOrgMembership(orgId: string): Promise<string> {
     currentUser(),
   ]);
 
-  const userEmail = user?.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isSuper = Boolean(userEmail && isSuperAdmin(userEmail));
 
   if (!membership && !isSuper) throw new Error("No autorizado");
@@ -94,7 +96,7 @@ async function assertOrgAdmin(
     currentUser(),
   ]);
 
-  const userEmail = user?.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isSuper = Boolean(userEmail && isSuperAdmin(userEmail));
 
   if (membership?.role !== "ADMIN" && !isSuper) {
@@ -103,7 +105,7 @@ async function assertOrgAdmin(
 }
 
 // Get all departments for an organization
-export async function getDepartments(orgId: string): Promise<Department[]> {
+async function getDepartmentsImpl(orgId: string): Promise<Department[]> {
   await assertOrgMembership(orgId);
 
   const departments = await prisma.department.findMany({
@@ -123,7 +125,7 @@ export async function getDepartments(orgId: string): Promise<Department[]> {
 }
 
 // Get departments with stats
-export async function getDepartmentsWithStats(
+async function getDepartmentsWithStatsImpl(
   orgId: string
 ): Promise<DepartmentWithStats[]> {
   await assertOrgMembership(orgId);
@@ -180,7 +182,7 @@ export async function getDepartmentsWithStats(
 }
 
 // Update a department
-export async function updateDepartment(
+async function updateDepartmentImpl(
   departmentId: string,
   input: UpdateDepartmentInput
 ): Promise<Department> {
@@ -215,7 +217,7 @@ export async function updateDepartment(
 }
 
 // Delete a department (moves members to default department)
-export async function deleteDepartment(departmentId: string): Promise<void> {
+async function deleteDepartmentImpl(departmentId: string): Promise<void> {
   const { userId, orgId: orgFromAuth } = await auth();
   const orgId = orgFromAuth || (await resolveOrgId());
 
@@ -295,7 +297,7 @@ export async function deleteDepartment(departmentId: string): Promise<void> {
 }
 
 // Assign member to department
-export async function assignMemberToDepartment(
+async function assignMemberToDepartmentImpl(
   userId: string,
   departmentId: string
 ): Promise<void> {
@@ -333,3 +335,11 @@ export async function assignMemberToDepartment(
   revalidatePath("/app/team");
   revalidatePath("/app/departments");
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const getDepartmentsWithStats = safeAction("getDepartmentsWithStats", getDepartmentsWithStatsImpl);
+export const updateDepartment = safeAction("updateDepartment", updateDepartmentImpl);
+export const deleteDepartment = safeAction("deleteDepartment", deleteDepartmentImpl);
+export const createDepartment = safeAction("createDepartment", createDepartmentImpl);
+export const getDepartments = safeAction("getDepartments", getDepartmentsImpl);
+export const assignMemberToDepartment = safeAction("assignMemberToDepartment", assignMemberToDepartmentImpl);

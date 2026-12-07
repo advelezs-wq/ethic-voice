@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { isSuperAdmin } from '@/modules/core/utils/permissions';
 import { securityManager } from '@/modules/app/lib/security/rate-limiter';
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // GET - Get whitelisted IPs
 export async function GET() {
@@ -14,7 +15,7 @@ export async function GET() {
 
     // Get user and check if super admin
     const clerkUser = await currentUser();
-    const userEmail = clerkUser?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(clerkUser);
     
     if (!userEmail || !isSuperAdmin(userEmail)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
 
     // Get user and check if super admin
     const clerkUser = await currentUser();
-    const userEmail = clerkUser?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(clerkUser);
     
     if (!userEmail || !isSuperAdmin(userEmail)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -95,7 +96,7 @@ export async function DELETE(request: NextRequest) {
 
     // Get user and check if super admin
     const clerkUser = await currentUser();
-    const userEmail = clerkUser?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(clerkUser);
     
     if (!userEmail || !isSuperAdmin(userEmail)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

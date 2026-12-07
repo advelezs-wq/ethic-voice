@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function DELETE(req: NextRequest) {
   try {
@@ -15,7 +16,7 @@ export async function DELETE(req: NextRequest) {
     // membership row of their own)
     const membership = await prisma.organizationMembership.findUnique({ where: { userId_orgId: { userId, orgId: organizationId } } });
     if (membership?.role !== "ADMIN") {
-      const requesterEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+      const requesterEmail = userEmailOf(await currentUser());
       if (!requesterEmail || !isSuperAdmin(requesterEmail)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }

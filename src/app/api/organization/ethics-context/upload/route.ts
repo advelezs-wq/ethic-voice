@@ -6,6 +6,7 @@ import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { getOrganizationPlanInfo } from "@/modules/core/utils/subscription.utils";
 import { scanUploadedFile } from "@/lib/security/submission-security";
 import { ethicalDocumentUploadSchema } from "@/modules/app/lib/schemas/ethics-context";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
       currentUser(),
       getOrganizationPlanInfo(orgId),
     ]);
-    const userEmail = user?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(user);
     const isSuper = Boolean(userEmail && isSuperAdmin(userEmail));
 
     if (!isSuper) {

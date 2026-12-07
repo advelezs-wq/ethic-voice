@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 function parseCampaignFilter(raw: string | null): string | undefined {
   if (!raw) return undefined;
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
   }
 
   const me = await currentUser();
-  const email = me?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(me) || "";
   if (!email || !isSuperAdmin(email)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

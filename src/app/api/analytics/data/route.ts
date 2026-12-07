@@ -3,6 +3,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { getUserPermissions } from "@/modules/core/utils/permissions";
 import { getSlaTotalDays } from "@/modules/app/utils/dashboard.utils";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function GET(request: NextRequest) {
   try {
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
     const permissions = await getUserPermissions(
       userId,
       orgId,
-      user?.primaryEmailAddress?.emailAddress
+      userEmailOf(user)
     );
     if (!permissions.canViewAllReports) {
       return NextResponse.json(

@@ -1,9 +1,11 @@
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { differenceInDays } from "date-fns";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // getTeamPerformance/getTeamMembers take orgId as a plain argument (called
 // from client components with whatever org is on screen), which means
@@ -24,7 +26,7 @@ async function assertCanViewOrgTeam(orgId: string): Promise<string> {
     currentUser(),
   ]);
 
-  const userEmail = user?.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isSuper = Boolean(userEmail && isSuperAdmin(userEmail));
 
   if (!membership && !isSuper) {
@@ -44,7 +46,7 @@ async function assertIsOrgAdmin(userId: string, orgId: string): Promise<void> {
     currentUser(),
   ]);
 
-  const userEmail = user?.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isSuper = Boolean(userEmail && isSuperAdmin(userEmail));
 
   if (membership?.role !== "ADMIN" && !isSuper) {
@@ -52,7 +54,7 @@ async function assertIsOrgAdmin(userId: string, orgId: string): Promise<void> {
   }
 }
 
-export async function getTeamPerformance(orgId: string) {
+async function getTeamPerformanceImpl(orgId: string) {
   await assertCanViewOrgTeam(orgId);
 
   try {
@@ -145,7 +147,7 @@ export async function getTeamPerformance(orgId: string) {
   }
 }
 
-export async function getTeamMembers(orgId: string) {
+async function getTeamMembersImpl(orgId: string) {
   await assertCanViewOrgTeam(orgId);
 
   try {
@@ -467,3 +469,7 @@ async function getWeeklyPerformance(userId: string, orgId: string) {
 
   return performance;
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const getTeamPerformance = safeAction("getTeamPerformance", getTeamPerformanceImpl);
+export const getTeamMembers = safeAction("getTeamMembers", getTeamMembersImpl);

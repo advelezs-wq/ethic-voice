@@ -3,6 +3,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { sendOrganizationInvitationEmail } from "@/modules/app/services/invitation-email.service";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function POST(
   req: NextRequest,
@@ -19,7 +20,7 @@ export async function POST(
     }),
     currentUser(),
   ]);
-  const requesterEmail = requesterClerkUser?.primaryEmailAddress?.emailAddress;
+  const requesterEmail = userEmailOf(requesterClerkUser);
   const requesterIsSuperAdmin = Boolean(
     requesterEmail && isSuperAdmin(requesterEmail)
   );

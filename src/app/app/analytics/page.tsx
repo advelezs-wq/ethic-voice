@@ -4,6 +4,7 @@ import { getUserPermissions } from "@/modules/core/utils/permissions";
 import { AnalyticsContent } from "@/modules/app/components/analytics/AnalyticsContent";
 import { resolveOrgId } from "@/modules/core/utils/org-resolver";
 import { PageHero } from "@/modules/app/components/ui";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export default async function AnalyticsPage() {
   const { userId } = await auth();
@@ -22,7 +23,7 @@ export default async function AnalyticsPage() {
   const permissions = await getUserPermissions(
     userId,
     orgId,
-    user?.primaryEmailAddress?.emailAddress
+    userEmailOf(user)
   );
 
   if (!permissions.canViewAllReports) {

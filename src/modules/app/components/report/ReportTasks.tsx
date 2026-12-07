@@ -31,6 +31,7 @@ import {
 import { useOrganization } from "@/modules/app/hooks/useOrganization";
 import { MemberPicker, OrgMember } from "./MemberPicker";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface ReportTasksProps {
   reportId: number;
 }
@@ -948,7 +949,7 @@ export const ReportTasks: React.FC<ReportTasksProps> = ({ reportId }) => {
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
-      const flat = await getReportUpdates(reportId);
+      const flat = await unwrap(getReportUpdates(reportId));
       const byId: Record<number, UiTask> = {};
       flat.forEach((t: any) => (byId[t.id] = { ...t, children: [] }));
       const roots: UiTask[] = [];
@@ -971,7 +972,7 @@ export const ReportTasks: React.FC<ReportTasksProps> = ({ reportId }) => {
     async (id: number, data: Parameters<typeof updateReportTask>[1]) => {
       setIsSaving(true);
       try {
-        await updateReportTask(id, data);
+        await unwrap(updateReportTask(id, data));
         await load();
       } catch (e: any) {
         showError(e?.message || "No se pudo actualizar la tarea");
@@ -1001,7 +1002,7 @@ export const ReportTasks: React.FC<ReportTasksProps> = ({ reportId }) => {
     setIsSaving(true);
     try {
       if (editingTask) {
-        await updateReportTask(editingTask.id, {
+        await unwrap(updateReportTask(editingTask.id, {
           title: values.title,
           description: values.description,
           priority: values.priority,
@@ -1009,10 +1010,10 @@ export const ReportTasks: React.FC<ReportTasksProps> = ({ reportId }) => {
           /* assignedTo stores display name */
           assignedTo: values.assignedTo || null,
           dueDate: values.dueDate || null,
-        });
+        }));
         showSuccess("Tarea actualizada");
       } else {
-        await createReportTask(reportId, {
+        await unwrap(createReportTask(reportId, {
           title: values.title,
           description: values.description,
           priority: values.priority,
@@ -1020,7 +1021,7 @@ export const ReportTasks: React.FC<ReportTasksProps> = ({ reportId }) => {
           assignedTo: values.assignedTo || undefined,
           dueDate: values.dueDate || undefined,
           parentId: parentForSubtask?.id,
-        });
+        }));
         showSuccess(parentForSubtask ? "Subtarea creada" : "Tarea creada");
       }
       formDisc.onClose();
@@ -1037,10 +1038,10 @@ export const ReportTasks: React.FC<ReportTasksProps> = ({ reportId }) => {
     if (!completeTarget) return;
     setIsSaving(true);
     try {
-      await updateReportTask(completeTarget.id, {
+      await unwrap(updateReportTask(completeTarget.id, {
         status: "completed",
         completionNotes: notes || null,
-      });
+      }));
       showSuccess("Tarea marcada como completada");
       completeDisc.onClose();
       await load();
@@ -1056,7 +1057,7 @@ export const ReportTasks: React.FC<ReportTasksProps> = ({ reportId }) => {
     if (!deleteTarget) return;
     setIsSaving(true);
     try {
-      await deleteReportTask(deleteTarget.id);
+      await unwrap(deleteReportTask(deleteTarget.id));
       showSuccess("Tarea eliminada");
       deleteDisc.onClose();
       await load();

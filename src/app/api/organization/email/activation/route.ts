@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { resolveOrgId } from "@/modules/core/utils/org-resolver";
 import { EmailAccountService } from "@/modules/app/services/email-account.service";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function PATCH(req: NextRequest) {
   try {
     const { userId } = await auth();
     const orgId = await resolveOrgId();
     const user = await currentUser();
-    const userEmail = user?.emailAddresses?.[0]?.emailAddress;
+    const userEmail = userEmailOf(user);
 
     if (!userId || !orgId) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });

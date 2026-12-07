@@ -15,7 +15,7 @@ import {
   Checkbox,
   Chip,
 } from "@heroui/react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addToast } from "@/modules/core/utils/safe-toast";
 import { createManualReport } from "@/actions/manual-report.actions";
@@ -26,6 +26,7 @@ import {
 } from "@/modules/app/lib/schemas/manual-report";
 import { useAnalytics } from "../../context/AnalyticsContext";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface CreateReportModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -75,10 +76,12 @@ export function CreateReportModal({
     reset,
     control,
     clearErrors,
-    formState: { errors, isValid, isSubmitting },
+    setFocus,
+    formState: { errors, isSubmitting },
   } = useForm<CreateManualReportData>({
     resolver: zodResolver(createManualReportSchema),
-    mode: "onChange", // Show errors immediately as user types
+    // Validate a field once the user leaves it, then live while they fix it.
+    mode: "onTouched",
     reValidateMode: "onChange",
     defaultValues: {
       isAnonymous: false,
@@ -110,19 +113,38 @@ export function CreateReportModal({
     }
   }, [isAnonymous, setValue, clearErrors]);
 
-  const onSubmit = async (data: CreateManualReportData) => {
-    if (Object.keys(errors).length > 0) {
-      addToast({
-        title: "Errores en el formulario",
-        description: "Por favor corrige los errores antes de continuar",
-        color: "danger",
-      });
-      return;
+  // The submit button used to stay disabled while the form was invalid, and
+  // the fields never rendered their messages (HeroUI only shows errorMessage
+  // when isInvalid is set), so clicking "Crear reporte" did nothing with no
+  // explanation. Now submit always runs validation and says what's missing.
+  const onInvalid = (formErrors: FieldErrors<CreateManualReportData>) => {
+    const messages = Object.values(formErrors)
+      .map((e) => e?.message)
+      .filter((m): m is string => Boolean(m));
+    addToast({
+      title: "Revisa el formulario",
+      description:
+        messages.length > 0
+          ? messages.slice(0, 3).join(" · ")
+          : "Hay campos obligatorios sin completar",
+      color: "danger",
+    });
+    const firstField = Object.keys(formErrors)[0] as
+      | keyof CreateManualReportData
+      | undefined;
+    if (firstField) {
+      try {
+        setFocus(firstField);
+      } catch {}
     }
+  };
 
+  const descriptionLength = (watch("description") || "").trim().length;
+
+  const onSubmit = async (data: CreateManualReportData) => {
     startTransition(async () => {
       try {
-        const result = await createManualReport(organizationId, data);
+        const result = await unwrap(createManualReport(organizationId, data));
         await invalidateAfterReportCreate(organizationId);
         router.refresh();
         window.dispatchEvent(new CustomEvent("manual-report-created"));
@@ -167,7 +189,7 @@ export function CreateReportModal({
     >
       <ModalContent className="max-h-[85vh] min-h-0 flex flex-col">
         <form
-          onSubmit={handleSubmit(onSubmit)}
+          onSubmit={handleSubmit(onSubmit, onInvalid)}
           className="flex flex-col h-full min-h-0"
         >
           <ModalHeader className="flex flex-col gap-1 shrink-0 border-b border-ev-line">
@@ -198,6 +220,7 @@ export function CreateReportModal({
                     }}
                     isRequired
                     errorMessage={errors.channelType?.message}
+                    isInvalid={!!errors.channelType}
                     size="sm"
                   >
                     {channelTypes.map((channel) => (
@@ -238,6 +261,7 @@ export function CreateReportModal({
                     isRequired
                     {...register("reporterName")}
                     errorMessage={errors.reporterName?.message}
+                    isInvalid={!!errors.reporterName}
                     size="sm"
                   />
                   <Input
@@ -247,6 +271,7 @@ export function CreateReportModal({
                     isRequired
                     {...register("reporterEmail")}
                     errorMessage={errors.reporterEmail?.message}
+                    isInvalid={!!errors.reporterEmail}
                     size="sm"
                   />
                   <Input
@@ -254,6 +279,7 @@ export function CreateReportModal({
                     placeholder="+1234567890"
                     {...register("reporterPhone")}
                     errorMessage={errors.reporterPhone?.message}
+                    isInvalid={!!errors.reporterPhone}
                     size="sm"
                   />
                 </div>
@@ -272,6 +298,7 @@ export function CreateReportModal({
                   placeholder="Breve descripción del problema"
                   {...register("title")}
                   errorMessage={errors.title?.message}
+                  isInvalid={!!errors.title}
                   isRequired
                   size="sm"
                 />
@@ -291,6 +318,7 @@ export function CreateReportModal({
                         }}
                         isRequired
                         errorMessage={errors.irregularityType?.message}
+                        isInvalid={!!errors.irregularityType}
                         size="sm"
                       >
                         {irregularityTypes.map((type) => (
@@ -314,6 +342,7 @@ export function CreateReportModal({
                           field.onChange(selectedValue);
                         }}
                         errorMessage={errors.priority?.message}
+                        isInvalid={!!errors.priority}
                         size="sm"
                       >
                         {priorities.map((priority) => (
@@ -346,6 +375,8 @@ export function CreateReportModal({
                   rows={3}
                   {...register("description")}
                   errorMessage={errors.description?.message}
+                  isInvalid={!!errors.description}
+                  description={`${descriptionLength}/20 caracteres mínimo`}
                   isRequired
                   size="sm"
                 />
@@ -356,6 +387,7 @@ export function CreateReportModal({
                     placeholder="Dónde ocurrieron los hechos (opcional)"
                     {...register("location")}
                     errorMessage={errors.location?.message}
+                    isInvalid={!!errors.location}
                     size="sm"
                   />
 
@@ -365,6 +397,7 @@ export function CreateReportModal({
                     rows={2}
                     {...register("involvedPersons")}
                     errorMessage={errors.involvedPersons?.message}
+                    isInvalid={!!errors.involvedPersons}
                     size="sm"
                   />
                 </div>
@@ -375,6 +408,7 @@ export function CreateReportModal({
                   rows={2}
                   {...register("evidenceDescription")}
                   errorMessage={errors.evidenceDescription?.message}
+                  isInvalid={!!errors.evidenceDescription}
                   size="sm"
                 />
               </div>
@@ -392,6 +426,7 @@ export function CreateReportModal({
                 {...register("adminNotes")}
                 description="Estas notas son internas y no serán visibles para el reportante"
                 errorMessage={errors.adminNotes?.message}
+                isInvalid={!!errors.adminNotes}
                 size="sm"
               />
             </div>
@@ -402,7 +437,7 @@ export function CreateReportModal({
               color="danger"
               variant="light"
               onPress={handleClose}
-              disabled={isPending}
+              isDisabled={isPending}
               size="sm"
             >
               Cancelar
@@ -412,7 +447,7 @@ export function CreateReportModal({
               color="primary"
               type="submit"
               isLoading={isPending}
-              disabled={isSubmitting || isPending || !isValid}
+              isDisabled={isSubmitting || isPending}
               size="sm"
             >
               {isPending ? "Creando..." : "Crear Reporte"}

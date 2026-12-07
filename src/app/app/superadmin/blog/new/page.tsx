@@ -2,10 +2,11 @@ import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { BlogPostForm } from "@/modules/blog/components/BlogPostForm";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export default async function NewBlogPostPage() {
   const user = await currentUser();
-  const email = user?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(user) || "";
   if (!email || !isSuperAdmin(email)) redirect("/app");
 
   return (

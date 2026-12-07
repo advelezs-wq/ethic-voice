@@ -5,6 +5,7 @@ import { PLAN_CONFIGS, PlanType } from "@/types/subscription.types";
 import { getOrganizationPlanInfo } from "@/modules/core/utils/subscription.utils";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { sendOrganizationInvitationEmail } from "@/modules/app/services/invitation-email.service";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function POST(
   req: NextRequest,
@@ -27,7 +28,7 @@ export async function POST(
     where: { userId_orgId: { userId, orgId } },
   });
   if (membership?.role !== "ADMIN") {
-    const requesterEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+    const requesterEmail = userEmailOf(await currentUser());
     if (!requesterEmail || !isSuperAdmin(requesterEmail)) {
       return NextResponse.json({ error: "No autorizado" }, { status: 403 });
     }

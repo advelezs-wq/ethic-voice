@@ -16,6 +16,7 @@ import { useOrganization } from "@/modules/app/hooks/useOrganization";
 import { DEFAULT_DEPARTMENTS } from "@/types/department.types";
 import { addToast } from "@/modules/core/utils/safe-toast";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface CreateDepartmentModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -47,9 +48,9 @@ export function CreateDepartmentModal({
 
     setLoading(true);
     try {
-      await createDepartment(organizationId, {
+      await unwrap(createDepartment(organizationId, {
         name: name.trim(),
-      });
+      }));
       addToast({
         title: "Departamento creado exitosamente",
         color: "success",

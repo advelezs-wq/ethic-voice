@@ -4,6 +4,7 @@ import React, { useTransition } from "react";
 import { useDesigner } from "../hooks/useDesigner";
 import { UpdateFormContent } from "@/actions/form";
 
+import { unwrap } from "@/lib/actions/action-result";
 export const SaveFormBtn = ({ id }: { id: number }) => {
   const { elements } = useDesigner();
   const [loading, startTransition] = useTransition();
@@ -11,7 +12,7 @@ export const SaveFormBtn = ({ id }: { id: number }) => {
   const updateFormContent = async () => {
     try {
       const jsonElements = JSON.stringify(elements);
-      await UpdateFormContent(id, jsonElements);
+      await unwrap(UpdateFormContent(id, jsonElements));
       addToast({
         title: "Guardado",
         description: "Tu formulario se guardó correctamente",

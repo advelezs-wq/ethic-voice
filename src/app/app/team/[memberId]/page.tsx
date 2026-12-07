@@ -5,6 +5,7 @@ import { MemberDetailsView } from "@/modules/app/components/dashboard/admin/Memb
 import { resolveOrgId } from "@/modules/core/utils/org-resolver";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import prisma from "@/modules/prisma/lib/prisma";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 interface MemberDetailsPageProps {
   params: Promise<{
@@ -40,7 +41,7 @@ export default async function MemberDetailsPage({
   });
 
   if (membership?.role !== "ADMIN") {
-    const userEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(await currentUser());
     if (!userEmail || !isSuperAdmin(userEmail)) {
       redirect("/app");
     }

@@ -1,12 +1,15 @@
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { getDashboardStats } from "./analytics.actions";
 import { getTeamPerformance } from "./team.actions";
+import { unwrap } from "@/lib/actions/action-result";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
-export async function getAllOrganizationsStats() {
+async function getAllOrganizationsStatsImpl() {
   try {
     const { userId } = await auth();
 
@@ -16,7 +19,7 @@ export async function getAllOrganizationsStats() {
 
     // Get current user from Clerk
     const clerkUser = await currentUser();
-    const userEmail = clerkUser?.emailAddresses[0]?.emailAddress;
+    const userEmail = userEmailOf(clerkUser);
 
     if (!userEmail || !isSuperAdmin(userEmail)) {
       throw new Error("Forbidden - Not a super admin");
@@ -95,7 +98,7 @@ export async function getOrganizationDetails(orgId: string) {
     }
 
     const clerkUser = await currentUser();
-    const userEmail = clerkUser?.emailAddresses[0]?.emailAddress;
+    const userEmail = userEmailOf(clerkUser);
 
     if (!userEmail || !isSuperAdmin(userEmail)) {
       throw new Error("Forbidden");
@@ -124,7 +127,7 @@ export async function getOrganizationDetails(orgId: string) {
 
     // Get detailed stats
     const stats = await getDashboardStats(orgId);
-    const teamPerformance = await getTeamPerformance(orgId);
+    const teamPerformance = await unwrap(getTeamPerformance(orgId));
 
     return {
       organization,
@@ -136,3 +139,6 @@ export async function getOrganizationDetails(orgId: string) {
     throw error;
   }
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const getAllOrganizationsStats = safeAction("getAllOrganizationsStats", getAllOrganizationsStatsImpl);

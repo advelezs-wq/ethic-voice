@@ -7,6 +7,7 @@ import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
 import { ensureUniqueBlogSlug } from "@/lib/blog/ensureUniqueSlug";
 import { notifySitemapUpdated } from "@/lib/seo/sitemap-ping";
 import { BlogPostStatus, Prisma } from "@prisma/client";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 const secureUrl = z
   .string()
@@ -43,7 +44,7 @@ async function requireSuperAdmin() {
       error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     };
   const me = await currentUser();
-  const email = me?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(me) || "";
   if (!email || !isSuperAdmin(email)) {
     return {
       error: NextResponse.json({ error: "Forbidden" }, { status: 403 }),

@@ -17,6 +17,7 @@ import { getDepartments } from "@/actions/department.actions";
 import { AssignDepartmentModal } from "../../team/AssignDepartmentModal";
 import { Department } from "@/types/department.types";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface EnhancedTeamMembersViewProps {
   organizationId: string;
 }
@@ -48,8 +49,8 @@ export function TeamMembersView({
     async function loadData() {
       try {
         const [membersData, departmentsData] = await Promise.all([
-          getTeamMembers(organizationId),
-          getDepartments(organizationId),
+          unwrap(getTeamMembers(organizationId)),
+          unwrap(getDepartments(organizationId)),
         ]);
 
         // Enhance members with department information
@@ -83,8 +84,8 @@ export function TeamMembersView({
   const refreshData = async () => {
     setLoading(true);
     const [membersData, departmentsData] = await Promise.all([
-      getTeamMembers(organizationId),
-      getDepartments(organizationId),
+      unwrap(getTeamMembers(organizationId)),
+      unwrap(getDepartments(organizationId)),
     ]);
 
     const enhancedMembers = membersData.map((member: any) => {

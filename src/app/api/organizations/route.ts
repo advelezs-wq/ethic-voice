@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { ClientAdminError } from "@/modules/app/services/client-admin.service";
 import { createOwnOrganization } from "@/modules/app/services/organization-setup.service";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function GET() {
   const { userId } = await auth();
@@ -15,7 +16,7 @@ export async function GET() {
   try {
     // If requester is SUPER ADMIN, return all organizations
     const clerkUser = await currentUser();
-    const userEmail = clerkUser?.emailAddresses?.[0]?.emailAddress || "";
+    const userEmail = userEmailOf(clerkUser) || "";
 
     if (userEmail && isSuperAdmin(userEmail)) {
       const organizations = await prisma.organization.findMany({
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
   }
 
   const clerkUser = await currentUser();
-  const email = clerkUser?.emailAddresses?.[0]?.emailAddress || null;
+  const email = userEmailOf(clerkUser) || null;
   if (email && isSuperAdmin(email)) {
     return NextResponse.json(
       { error: "Crea los clientes desde Superadmin → Clientes." },

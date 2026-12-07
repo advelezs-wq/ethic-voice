@@ -11,6 +11,8 @@ import prisma from "@/modules/prisma/lib/prisma";
 import { getFullDashboardData } from "@/modules/app/services/dashboard-data.service";
 import { resolveReportScopeUserId } from "@/modules/core/utils/permissions";
 
+import { unwrap } from "@/lib/actions/action-result";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 // Helper to convert image to base64
 function getBase64Image(imagePath: string): string {
   try {
@@ -70,7 +72,7 @@ export async function POST(request: NextRequest) {
       ? await resolveReportScopeUserId(
           userId,
           orgId,
-          clerkUser?.primaryEmailAddress?.emailAddress
+          userEmailOf(clerkUser)
         )
       : undefined;
 
@@ -79,7 +81,7 @@ export async function POST(request: NextRequest) {
     switch (reportType) {
       case "super_admin": {
         // Fetch system-wide statistics
-        const orgStats = await getAllOrganizationsStats();
+        const orgStats = await unwrap(getAllOrganizationsStats());
         const systemStats = orgStats.systemStats;
 
         const data = {

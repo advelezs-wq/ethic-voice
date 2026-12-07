@@ -44,6 +44,8 @@ export function ReportAttachments({ attachments }: ReportAttachmentsProps) {
   const downloadFile = async (attachment: ReportAttachment) => {
     try {
       const response = await fetch(attachment.fileUrl);
+      // Without this a 401/404 from the file host was saved as the "file".
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');

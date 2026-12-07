@@ -15,6 +15,7 @@ import {
 import { useSafeToast } from "../../hooks/useSafeToast";
 import { Button, Input, Textarea } from "@heroui/react";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface ReportTimelineProps {
   reportId: number;
   report: FormSubmission;
@@ -272,10 +273,10 @@ export const ReportTimeline: React.FC<ReportTimelineProps> = ({
     }
     try {
       setIsSaving(true);
-      await createCustomReportActivity(reportId, {
+      await unwrap(createCustomReportActivity(reportId, {
         title: newActivity.title,
         description: newActivity.description,
-      });
+      }));
       setNewActivity({ title: "", description: "", type: "update" });
       setShowAddForm(false);
       showSuccess("Evento registrado en la cronología");

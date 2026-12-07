@@ -3,10 +3,11 @@ import { currentUser } from "@clerk/nextjs/server";
 import SuperAdminTools from "@/modules/app/components/dashboard/super-admin/SuperAdminTools";
 import { redirect } from "next/navigation";
 import { SuperAdminPanelShell } from "@/modules/app/components/dashboard/super-admin/SuperAdminPanelShell";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export default async function SuperAdminToolsPage() {
   const me = await currentUser();
-  const email = me?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(me) || "";
   if (!email || !isSuperAdmin(email)) redirect("/app");
   return (
     <SuperAdminPanelShell

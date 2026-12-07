@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { notificationsService } from "@/modules/app/services/notifications.service";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // A superadmin browsing "por org" has no OrganizationMembership row for
 // that org — resolveOrgId() already trusts the ev_org cookie for them
@@ -24,7 +26,7 @@ async function assertOrgAdmin(
     currentUser(),
   ]);
 
-  const userEmail = user?.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isSuper = Boolean(userEmail && isSuperAdmin(userEmail));
 
   if (membership?.role !== "ADMIN" && !isSuper) {
@@ -48,7 +50,7 @@ function normalizeName(name: string): string {
 }
 
 // Assign multiple members to a report
-export async function assignMembersToReport(
+async function assignMembersToReportImpl(
   reportId: number,
   members: AssignMemberInput[]
 ): Promise<void> {
@@ -188,7 +190,7 @@ export async function assignMembersToReport(
 }
 
 // Remove a member from a report
-export async function removeAssignmentFromReport(
+async function removeAssignmentFromReportImpl(
   reportId: number,
   userId: string
 ): Promise<void> {
@@ -298,7 +300,7 @@ export async function removeAssignmentFromReport(
 }
 
 // Get available members for assignment (members not already assigned)
-export async function getAvailableMembersForAssignment(
+async function getAvailableMembersForAssignmentImpl(
   reportId: number,
   departmentId?: string
 ): Promise<(AssignMemberInput & { conflict: ConflictFlags })[]> {
@@ -421,7 +423,7 @@ export async function getAvailableMembersForAssignment(
  * reason, in one step (no separate remove-then-add — avoids the report
  * briefly having neither the old nor the new assignee).
  */
-export async function reassignReportMember(
+async function reassignReportMemberImpl(
   reportId: number,
   fromUserId: string,
   toUserId: string,
@@ -530,7 +532,7 @@ export async function reassignReportMember(
  * member. Purely a documentation + priority-bump action; it doesn't create
  * a ReportAssignment since the escalation target usually isn't in the org.
  */
-export async function escalateReport(
+async function escalateReportImpl(
   reportId: number,
   data: { reason: string; escalatedToName: string; escalatedToEmail?: string }
 ): Promise<void> {
@@ -603,3 +605,10 @@ export async function escalateReport(
   revalidatePath(`/app/reports/${reportId}`);
   revalidatePath("/app/reports");
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const escalateReport = safeAction("escalateReport", escalateReportImpl);
+export const removeAssignmentFromReport = safeAction("removeAssignmentFromReport", removeAssignmentFromReportImpl);
+export const assignMembersToReport = safeAction("assignMembersToReport", assignMembersToReportImpl);
+export const getAvailableMembersForAssignment = safeAction("getAvailableMembersForAssignment", getAvailableMembersForAssignmentImpl);
+export const reassignReportMember = safeAction("reassignReportMember", reassignReportMemberImpl);

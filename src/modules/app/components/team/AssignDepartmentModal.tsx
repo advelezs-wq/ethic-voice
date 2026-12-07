@@ -15,6 +15,7 @@ import { assignMemberToDepartment } from "@/actions/department.actions";
 import { Department } from "@/types/department.types";
 import { addToast } from "@/modules/core/utils/safe-toast";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface AssignDepartmentModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -51,7 +52,7 @@ export function AssignDepartmentModal({
 
     setLoading(true);
     try {
-      await assignMemberToDepartment(member.userId, selectedDepartment);
+      await unwrap(assignMemberToDepartment(member.userId, selectedDepartment));
       addToast({
         title: "Miembro asignado exitosamente",
         color: "success",

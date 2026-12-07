@@ -8,6 +8,7 @@ import {
 } from "@/types/subscription.types";
 import { PlanRestrictionReason } from "@/types/auth.types";
 import { isSuperAdmin } from "../utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // ✅ Helper function to get Clerk client safely
 function getClerkClient() {
@@ -127,7 +128,7 @@ export async function checkPlanRestrictions(
     // Avoid throwing if Clerk context isn't available on edge
     try {
       const user = await currentUser().catch(() => null as any);
-      const userEmail = user?.emailAddresses?.[0]?.emailAddress;
+      const userEmail = userEmailOf(user);
       if (userEmail && isSuperAdmin(userEmail)) {
         console.log(
           "👑 [PLAN-MIDDLEWARE] Super admin detected, bypassing all plan restrictions"

@@ -36,6 +36,7 @@ import { useSafeToast } from "../../hooks/useSafeToast";
 import { useAiQueue } from "../../hooks/useAiQueue";
 import { AIQueueInlineStatus } from "../ai/AIQueueInlineStatus";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface ReportsTableProps {
   reports: ReportItem[];
   filters: ReportFilters;
@@ -317,7 +318,7 @@ export function ReportsTable({
 
     try {
       setDeletingReportId(reportId);
-      await deleteReport(reportId);
+      await unwrap(deleteReport(reportId));
       onSelectionChange(selectedReports.filter((id) => id !== reportId));
       showSuccess("Denuncia eliminada");
       window.dispatchEvent(new CustomEvent("manual-report-created"));
@@ -468,10 +469,10 @@ export function ReportsTable({
                               }
                               onPress={async () => {
                                 try {
-                                  await updateReportStatus(
+                                  await unwrap(updateReportStatus(
                                     report.id,
                                     "ARCHIVED" as any
-                                  );
+                                  ));
                                   router.refresh();
                                 } catch {
                                   showError("No se pudo archivar la denuncia");
@@ -1072,10 +1073,10 @@ export function ReportsTable({
                                   key="archive"
                                   onPress={async () => {
                                     try {
-                                      await updateReportStatus(
+                                      await unwrap(updateReportStatus(
                                         report.id,
                                         "ARCHIVED" as any
-                                      );
+                                      ));
                                       router.refresh();
                                     } catch {
                                       showError(

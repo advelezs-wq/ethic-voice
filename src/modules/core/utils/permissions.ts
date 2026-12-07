@@ -1,5 +1,6 @@
 import { UserRole, UserPermissions } from "@/types/auth.types";
 import prisma from "@/modules/prisma/lib/prisma";
+import { isSuperAdmin } from "./super-admin";
 
 export const getRolePermissions = (role: UserRole): UserPermissions => {
   switch (role) {
@@ -76,16 +77,7 @@ export const getRolePermissions = (role: UserRole): UserPermissions => {
   }
 };
 
-export const isSuperAdmin = (email: string): boolean => {
-  // Sin logs: esta función corre también en el navegador y antes imprimía la
-  // lista completa de correos de superadmin en la consola de cualquier usuario.
-  if (!email) return false;
-  const superAdminEmails = (process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return superAdminEmails.includes(email.trim().toLowerCase());
-};
+export { isSuperAdmin, isSuperAdminUser, userEmailOf } from "./super-admin";
 
 // NEW FUNCTION: Get user role from database
 export async function getUserRole(

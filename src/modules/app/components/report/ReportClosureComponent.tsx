@@ -32,11 +32,15 @@ import { useSafeToast } from "../../hooks/useSafeToast";
 import { useUserRole } from "@/modules/core/hooks/useUserRole";
 import { LegalHoldModal } from "./LegalHoldModal";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface ReportClosureComponentProps {
   report: FormSubmission;
   reportId: number;
   onStatusChange?: () => void;
 }
+
+// Same minimum the server enforces in requestReportClosure.
+const CLOSURE_SUMMARY_MIN_LENGTH = 10;
 
 const OUTCOME_CONFIG: Record<
   ClosureOutcome,
@@ -123,22 +127,32 @@ export const ReportClosureComponent: React.FC<ReportClosureComponentProps> = ({
     setEvidenceFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const summaryLength = summary.trim().length;
+  const summaryTooShort = summaryLength < CLOSURE_SUMMARY_MIN_LENGTH;
+
   const handleSubmitClosure = async () => {
     if (!outcome) {
       showError("Selecciona el resultado de la investigación");
       return;
     }
+    if (summaryTooShort) {
+      showError(
+        `El resumen de lo actuado debe tener al menos ${CLOSURE_SUMMARY_MIN_LENGTH} caracteres`
+      );
+      return;
+    }
     setIsSubmitting(true);
     try {
-      if (evidenceFiles.length > 0) {
-        for (const file of evidenceFiles) {
-          await uploadReportAttachment(reportId, file);
-        }
+      // Upload one by one and drop each file from the list once stored, so a
+      // retry after a later failure doesn't upload the same evidence twice.
+      for (const file of [...evidenceFiles]) {
+        await unwrap(uploadReportAttachment(reportId, file));
+        setEvidenceFiles((prev) => prev.filter((f) => f !== file));
       }
-      const { finalized } = await requestReportClosure(reportId, {
+      const { finalized } = await unwrap(requestReportClosure(reportId, {
         summary,
         outcome,
-      });
+      }));
       showSuccess(
         finalized
           ? "Caso cerrado exitosamente"
@@ -161,7 +175,7 @@ export const ReportClosureComponent: React.FC<ReportClosureComponentProps> = ({
   const handleApprove = async () => {
     setIsReviewing(true);
     try {
-      await approveReportClosure(reportId);
+      await unwrap(approveReportClosure(reportId));
       showSuccess("Cierre aprobado — el caso quedó cerrado");
       onStatusChange?.();
     } catch (e) {
@@ -174,7 +188,7 @@ export const ReportClosureComponent: React.FC<ReportClosureComponentProps> = ({
   const handleReject = async () => {
     setIsReviewing(true);
     try {
-      await rejectReportClosure(reportId, rejectionReason);
+      await unwrap(rejectReportClosure(reportId, rejectionReason));
       showSuccess("Solicitud de cierre rechazada");
       setRejectionReason("");
       onStatusChange?.();
@@ -191,7 +205,7 @@ export const ReportClosureComponent: React.FC<ReportClosureComponentProps> = ({
   const handleReopenCase = async () => {
     try {
       setIsReopening(true);
-      await reopenReportCase(reportId);
+      await unwrap(reopenReportCase(reportId));
       showSuccess("Caso reabierto exitosamente");
       onStatusChange?.();
       onReopenModalOpenChange();
@@ -226,6 +240,13 @@ export const ReportClosureComponent: React.FC<ReportClosureComponentProps> = ({
         minRows={4}
         maxRows={8}
         isRequired
+        isInvalid={summaryLength > 0 && summaryTooShort}
+        errorMessage={`Mínimo ${CLOSURE_SUMMARY_MIN_LENGTH} caracteres (${summaryLength}/${CLOSURE_SUMMARY_MIN_LENGTH})`}
+        description={
+          summaryTooShort
+            ? `Mínimo ${CLOSURE_SUMMARY_MIN_LENGTH} caracteres`
+            : undefined
+        }
       />
 
       <div>

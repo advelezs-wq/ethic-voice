@@ -3,6 +3,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { Prisma } from "@prisma/client";
 import { ClientProvider } from "@/modules/core/providers/ClientProvider";
 import prisma from "@/modules/prisma/lib/prisma";
+import { primaryEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function DefaultRootProviders({
   children,
@@ -19,9 +20,7 @@ export async function DefaultRootProviders({
     if (clerkId && clerkUser) {
       // Clerk does not guarantee emailAddresses[0] is the primary address —
       // prefer primaryEmailAddress, falling back only if it's somehow absent.
-      const email =
-        clerkUser.primaryEmailAddress?.emailAddress ??
-        clerkUser.emailAddresses[0].emailAddress;
+      const email = primaryEmailOf(clerkUser) ?? "";
 
       try {
         serverUser = await prisma.user.upsert({

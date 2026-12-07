@@ -60,6 +60,7 @@ import { DownloadPDFButton } from "../analytics/DownloadPDFButton";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface ReportSidebarProps {
   report: FormSubmission;
   reportId: number;
@@ -140,7 +141,7 @@ export const ReportSidebar: React.FC<ReportSidebarProps> = ({
 
   React.useEffect(() => {
     if (!currentOrganization?.id) return;
-    getDepartments(currentOrganization.id)
+    unwrap(getDepartments(currentOrganization.id))
       .then((list) =>
         setDepartments(list.map((d: { id: string; name: string }) => ({ id: d.id, name: d.name })))
       )
@@ -194,8 +195,8 @@ export const ReportSidebar: React.FC<ReportSidebarProps> = ({
       await updateStatus(newStatus);
       showSuccess(`Estado cambiado a ${getStatusLabel(newStatus as ReportStatus)}`);
       router.refresh();
-    } catch {
-      showError("No se pudo cambiar el estado");
+    } catch (e) {
+      showError(e instanceof Error ? e.message : "No se pudo cambiar el estado");
     } finally {
       setStatusLoading(false);
     }
@@ -208,8 +209,8 @@ export const ReportSidebar: React.FC<ReportSidebarProps> = ({
       await updatePriority(newPriority);
       showSuccess(`Prioridad cambiada a ${getPriorityLabel(newPriority)}`);
       router.refresh();
-    } catch {
-      showError("No se pudo cambiar la prioridad");
+    } catch (e) {
+      showError(e instanceof Error ? e.message : "No se pudo cambiar la prioridad");
     } finally {
       setPriorityLoading(false);
     }
@@ -218,7 +219,7 @@ export const ReportSidebar: React.FC<ReportSidebarProps> = ({
   const handleToggleConfidential = async () => {
     setConfidentialLoading(true);
     try {
-      await setReportConfidential(reportId, !report.isConfidential);
+      await unwrap(setReportConfidential(reportId, !report.isConfidential));
       showSuccess(
         report.isConfidential
           ? "Caso ya no es confidencial — visible para todo el equipo"
@@ -237,7 +238,7 @@ export const ReportSidebar: React.FC<ReportSidebarProps> = ({
   const handleAnonymizeReporter = async () => {
     setAnonymizeLoading(true);
     try {
-      await anonymizeReporterData(reportId, anonymizeReason.trim() || undefined);
+      await unwrap(anonymizeReporterData(reportId, anonymizeReason.trim() || undefined));
       showSuccess("Datos del denunciante anonimizados");
       onAnonymizeClose();
       router.refresh();
@@ -256,11 +257,11 @@ export const ReportSidebar: React.FC<ReportSidebarProps> = ({
   }) => {
     setMetaSaving(true);
     try {
-      await updateReportMetadata(reportId, updates);
+      await unwrap(updateReportMetadata(reportId, updates));
       showSuccess("Datos actualizados");
       router.refresh();
-    } catch {
-      showError("No se pudo actualizar");
+    } catch (e) {
+      showError(e instanceof Error ? e.message : "No se pudo actualizar");
     } finally {
       setMetaSaving(false);
     }
@@ -269,11 +270,11 @@ export const ReportSidebar: React.FC<ReportSidebarProps> = ({
   const handleSubjectSave = async () => {
     setSubjectSaving(true);
     try {
-      await updateReportSubject(reportId, subject.trim());
+      await unwrap(updateReportSubject(reportId, subject.trim()));
       showSuccess("Asunto actualizado");
       router.refresh();
-    } catch {
-      showError("No se pudo actualizar el asunto");
+    } catch (e) {
+      showError(e instanceof Error ? e.message : "No se pudo actualizar el asunto");
     } finally {
       setSubjectSaving(false);
     }
@@ -281,19 +282,19 @@ export const ReportSidebar: React.FC<ReportSidebarProps> = ({
 
   const handleSaveNotes = async () => {
     try {
-      await addReportNote(reportId, internalNotes);
+      await unwrap(addReportNote(reportId, internalNotes));
       showSuccess("Notas guardadas");
       onNotesOpenChange();
       router.refresh();
-    } catch {
-      showError("No se pudieron guardar las notas");
+    } catch (e) {
+      showError(e instanceof Error ? e.message : "No se pudieron guardar las notas");
     }
   };
 
   const handleRemoveAssignment = async (userId: string, userName: string) => {
     setRemovingUserId(userId);
     try {
-      await removeAssignmentFromReport(reportId, userId);
+      await unwrap(removeAssignmentFromReport(reportId, userId));
       showSuccess(`${userName} removido del reporte`);
       router.refresh();
     } catch (error: unknown) {
@@ -326,15 +327,16 @@ export const ReportSidebar: React.FC<ReportSidebarProps> = ({
         }),
       });
       const payload = await res.json();
-      if (!res.ok || payload?.success === false) throw new Error();
+      if (!res.ok || payload?.success === false)
+        throw new Error(payload?.error || payload?.message || "No se pudo iniciar el análisis de IA");
       if (payload.mode === "sync") {
         showSuccess("Análisis de IA completado");
         router.refresh();
       } else {
         showWarning("Análisis encolado", payload.message);
       }
-    } catch {
-      showError("No se pudo iniciar el análisis de IA");
+    } catch (e) {
+      showError(e instanceof Error && e.message ? e.message : "No se pudo iniciar el análisis de IA");
     } finally {
       setAiLoading(false);
     }

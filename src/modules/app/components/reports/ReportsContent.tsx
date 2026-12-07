@@ -13,6 +13,7 @@ import { getDeadlineInfo } from "../../utils/dashboard.utils";
 import { useAnalytics } from "../../context/AnalyticsContext";
 import { useSafeToast } from "../../hooks/useSafeToast";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface ReportsContentProps {
   initialReports: ReportItem[];
   initialFilters: ReportFilters;
@@ -134,11 +135,10 @@ export function ReportsContent({
     startTransition(async () => {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await bulkUpdateReports(selectedReports, action as any, value);
+        await unwrap(bulkUpdateReports(selectedReports, action as any, value));
         setSelectedReports([]);
 
         const actionMessages = {
-          assign: "Responsable asignado",
           status: "Estado actualizado correctamente",
           priority: "Prioridad actualizada correctamente",
           archive: "Denuncias archivadas",
@@ -154,7 +154,10 @@ export function ReportsContent({
         router.refresh();
       } catch (error) {
         console.error("Error applying bulk action:", error);
-        showError("Error al aplicar la acción", "Por favor intenta nuevamente");
+        showError(
+          "No se pudo aplicar la acción",
+          error instanceof Error ? error.message : "Por favor intenta nuevamente"
+        );
       }
     });
   };

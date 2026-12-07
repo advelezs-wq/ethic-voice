@@ -29,6 +29,7 @@ import { EnhancedInviteMemberModal } from "./EnhancedInviteMemberModal";
 import { OrganizationLogoDropzone } from "./OrganizationLogoDropzone";
 import { useUserRole } from "@/modules/core/hooks/useUserRole";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 interface CustomOrganizationManagementProps {
   className?: string;
@@ -498,7 +499,7 @@ export function CustomOrganizationManagement({
                           <div className="flex items-center gap-2">
                             {rolePermissions.canManageOrganization &&
                             member.user.email !==
-                              user?.primaryEmailAddress?.emailAddress ? (
+                              userEmailOf(user) ? (
                               <Select
                                 aria-label={`Rol de ${member.user.email}`}
                                 selectedKeys={[member.role]}
@@ -557,7 +558,7 @@ export function CustomOrganizationManagement({
                             )}
                             {rolePermissions.canInviteMembers &&
                               member.user.email !==
-                                user?.primaryEmailAddress?.emailAddress && (
+                                userEmailOf(user) && (
                                 <Button
                                   size="sm"
                                   color="danger"

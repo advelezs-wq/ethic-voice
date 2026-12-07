@@ -3,6 +3,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { ModernPDFGeneratorService } from "@/modules/app/services/pdf-generator.service";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // `id` is a small sequential PaymentTransaction id — trivially
 // guessable/enumerable. Without checking the
@@ -21,7 +22,7 @@ async function assertCanAccessOrgInvoice(
     currentUser(),
   ]);
   if (membership) return true;
-  const email = user?.primaryEmailAddress?.emailAddress;
+  const email = userEmailOf(user);
   return Boolean(email && isSuperAdmin(email));
 }
 

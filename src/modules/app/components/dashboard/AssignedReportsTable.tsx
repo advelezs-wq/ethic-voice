@@ -23,6 +23,7 @@ import { deleteReport } from "@/actions/reports.actions";
 import { useUserRole } from "@/modules/core/hooks/useUserRole";
 import { UserRole } from "@/types/auth.types";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface AssignedReportsTableProps {
   reports: Report[];
 }
@@ -131,7 +132,7 @@ export const AssignedReportsTable: React.FC<AssignedReportsTableProps> = ({
 
     try {
       setDeletingReportId(reportId);
-      await deleteReport(reportId);
+      await unwrap(deleteReport(reportId));
       showSuccess("Denuncia eliminada");
       window.dispatchEvent(new CustomEvent("manual-report-created"));
       router.refresh();

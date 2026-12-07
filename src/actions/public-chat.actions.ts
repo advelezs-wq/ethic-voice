@@ -1,5 +1,6 @@
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { headers } from "next/headers";
 import prisma from "@/modules/prisma/lib/prisma";
 import { pusherServer } from "@/modules/app/lib/pusher";
@@ -109,7 +110,7 @@ function toPublicMessage(message: {
  * resolved via its tracking code. Mirrors chat.actions.ts's getReportMessages
  * but hard-scoped to isInternal:false — nothing internal ever reaches this path.
  */
-export async function getPublicReportMessages(
+async function getPublicReportMessagesImpl(
   code: string
 ): Promise<{ messages: PublicChatMessage[]; canReply: boolean }> {
   const submission = await resolveOpenReport(code);
@@ -130,7 +131,7 @@ export async function getPublicReportMessages(
   };
 }
 
-export async function sendPublicReportMessage(
+async function sendPublicReportMessageImpl(
   code: string,
   content: string,
   attachmentIds: number[] = []
@@ -285,7 +286,7 @@ export async function sendPublicReportMessage(
  * file-signature scan used on the public submission form (scanUploadedFile) —
  * no lighter validation path for this because it's also unauthenticated input.
  */
-export async function uploadPublicChatAttachment(
+async function uploadPublicChatAttachmentImpl(
   code: string,
   formData: FormData
 ): Promise<{
@@ -366,3 +367,8 @@ export async function uploadPublicChatAttachment(
     mimeType: attachment.mimeType,
   };
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const getPublicReportMessages = safeAction("getPublicReportMessages", getPublicReportMessagesImpl);
+export const sendPublicReportMessage = safeAction("sendPublicReportMessage", sendPublicReportMessageImpl);
+export const uploadPublicChatAttachment = safeAction("uploadPublicChatAttachment", uploadPublicChatAttachmentImpl);

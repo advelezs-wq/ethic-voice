@@ -1,12 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import {
   resolveOrgId,
   assertUserCanAccessOrg,
   assertUserCanAccessReport,
   assertUserCanWriteToReport,
+  assertUserCanWriteToOrg,
 } from "@/modules/core/utils/org-resolver";
 import prisma from "@/modules/prisma/lib/prisma";
 import { notificationsService } from "@/modules/app/services/notifications.service";
@@ -27,7 +29,7 @@ import {
   FilterCounts,
 } from "@/types/reports";
 import { redirect } from "next/navigation";
-import { Prisma, ReportStatus } from "@prisma/client";
+import { Prisma, Priority, ReportStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import {
   FormSubmission,
@@ -38,16 +40,16 @@ import { SubmissionSource } from "@/types/submission.types";
 import {
   userHasPermission,
   isSuperAdmin as isSuperAdminByEmail,
-  assertRoleCanWrite,
 } from "@/modules/core/utils/permissions";
 import { cookies } from "next/headers";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 async function resolveReportsScope() {
   const orgId = await resolveOrgId();
   const jar = await cookies();
   const scopeCookie = jar.get("ev_scope")?.value;
   const user = await currentUser();
-  const email = user?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(user) || "";
   const isSuperAdmin = Boolean(email && isSuperAdminByEmail(email));
   const isGlobalScope = isSuperAdmin && scopeCookie !== "org";
 
@@ -58,7 +60,7 @@ async function resolveReportsScope() {
 // ORIGINAL DASHBOARD METHODS
 // ============================
 
-export async function getRecentReports(
+async function getRecentReportsImpl(
   orgId: string,
   limit = 5,
   userId?: string // For member filtering
@@ -160,7 +162,7 @@ export async function getRecentReports(
   }
 }
 
-export async function getChartData(
+async function getChartDataImpl(
   orgId: string,
   userId?: string // For member filtering
 ): Promise<ChartDataPoint[]> {
@@ -207,7 +209,7 @@ export async function getChartData(
   }
 }
 
-export async function getCategoryData(
+async function getCategoryDataImpl(
   orgId: string,
   userId?: string // For member filtering
 ): Promise<CategoryData[]> {
@@ -266,7 +268,7 @@ export async function getCategoryData(
   }
 }
 
-export async function getSeverityDistribution(
+async function getSeverityDistributionImpl(
   orgId: string,
   userId?: string // For member filtering
 ): Promise<{
@@ -275,6 +277,9 @@ export async function getSeverityDistribution(
   low: number;
   unknown: number;
 }> {
+  // Caller-supplied orgId: verify the caller belongs to it (or is superadmin).
+  await assertUserCanAccessOrg(orgId);
+
   try {
     const whereClause: Prisma.FormSubmissionWhereInput = { orgId };
 
@@ -308,13 +313,16 @@ export async function getSeverityDistribution(
   }
 }
 
-export async function getSourceDistribution(
+async function getSourceDistributionImpl(
   orgId: string,
   userId?: string // For member filtering
 ): Promise<{
   ethicLine: number;
   customForm: number;
 }> {
+  // Caller-supplied orgId: verify the caller belongs to it (or is superadmin).
+  await assertUserCanAccessOrg(orgId);
+
   try {
     const whereClause: Prisma.FormSubmissionWhereInput = { orgId };
 
@@ -346,6 +354,9 @@ export async function getDepartmentData(
   orgId: string,
   userId?: string // For member filtering
 ): Promise<DepartmentData[]> {
+  // Caller-supplied orgId: verify the caller belongs to it (or is superadmin).
+  await assertUserCanAccessOrg(orgId);
+
   try {
     const whereClause: Prisma.FormSubmissionWhereInput = {
       orgId,
@@ -669,16 +680,26 @@ export async function getReportsWithFilters(
   };
 }
 
-export async function updateReportStatus(
+async function updateReportStatusImpl(
   reportId: number,
-  status: ReportStatus,
-  closureSummary?: string
+  status: ReportStatus
 ): Promise<void> {
   const { userId } = await auth();
   const user = await currentUser();
 
   if (!userId) {
     throw new Error("Unauthorized - No organization access");
+  }
+
+  if (!Object.values(ReportStatus).includes(status)) {
+    throw new Error("Estado no válido");
+  }
+  // Closing always goes through requestReportClosure (summary, outcome and,
+  // for non-admins, approval); a bare status change must not skip it.
+  if (status === "CLOSED") {
+    throw new Error(
+      "Para cerrar el caso usa «Cerrar caso con conclusiones»: requiere el resultado y un resumen de lo actuado"
+    );
   }
 
   try {
@@ -694,22 +715,16 @@ export async function updateReportStatus(
     if (!report) {
       throw new Error("Report not found or access denied");
     }
-    const orgId = report.orgId;
-    await assertRoleCanWrite(userId, orgId);
+    await assertUserCanWriteToReport(reportId);
 
     await prisma.formSubmission.update({
       where: { id: reportId },
       data: {
         status,
-        processedAt:
-          status === "CLOSED" || status === "RESOLVED" ? new Date() : null,
+        processedAt: status === "RESOLVED" ? new Date() : null,
         updatedAt: new Date(),
-        // ReportClosureComponent's "Resumen de cierre" textarea used to be
-        // collected and then silently discarded — it was never passed to
-        // this function, so it never reached the DB. internalNotes is what
-        // that same component later reads back and displays as the closure
-        // summary once the case shows as closed.
-        ...(closureSummary?.trim() ? { internalNotes: closureSummary.trim() } : {}),
+        // The closure summary lives in closureSummary (requestReportClosure);
+        // this used to overwrite internalNotes (the admin's notes) with it.
       },
     });
 
@@ -745,6 +760,8 @@ const CLOSURE_OUTCOMES: ClosureOutcome[] = [
 ];
 
 const RETALIATION_FOLLOWUP_DAYS = 30;
+// Keep in sync with ReportClosureComponent (client-side validation).
+const CLOSURE_SUMMARY_MIN_LENGTH = 10;
 
 // Null when the org hasn't configured a retention policy — cases are then
 // kept indefinitely, which is the safe default (see Organization.caseRetentionDays).
@@ -814,7 +831,7 @@ async function scheduleRetaliationFollowUp(params: {
  * doesn't change until then, so the reporter-facing tracking page stays
  * accurate ("En investigación") while the request is pending review.
  */
-export async function requestReportClosure(
+async function requestReportClosureImpl(
   reportId: number,
   data: { summary: string; outcome: ClosureOutcome }
 ): Promise<{ finalized: boolean }> {
@@ -826,11 +843,16 @@ export async function requestReportClosure(
     throw new Error("Resultado de cierre no válido");
   }
   const summary = data.summary?.trim();
-  if (!summary || summary.length < 10) {
+  if (!summary || summary.length < CLOSURE_SUMMARY_MIN_LENGTH) {
     throw new Error(
-      "Describe brevemente lo que se hizo en el caso (mínimo 10 caracteres)"
+      `El resumen de lo actuado debe tener al menos ${CLOSURE_SUMMARY_MIN_LENGTH} caracteres`
     );
   }
+
+  // Membership in the report's org (or superadmin), not VIEWER, and
+  // confidential-case visibility. Without it any signed-in user could file
+  // a closure request on another organization's case.
+  await assertUserCanWriteToReport(reportId);
 
   // orgId comes from the report itself — see updateReportStatus above.
   const report = await prisma.formSubmission.findFirst({
@@ -850,7 +872,7 @@ export async function requestReportClosure(
     throw new Error("Ya hay una solicitud de cierre pendiente de aprobación");
   }
 
-  const userEmail = user.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isAdmin = await userHasPermission(
     userId,
     orgId,
@@ -966,7 +988,7 @@ export async function requestReportClosure(
   return { finalized: false };
 }
 
-export async function approveReportClosure(reportId: number): Promise<void> {
+async function approveReportClosureImpl(reportId: number): Promise<void> {
   const { userId } = await auth();
   const user = await currentUser();
   if (!userId || !user) throw new Error("No autorizado");
@@ -986,7 +1008,7 @@ export async function approveReportClosure(reportId: number): Promise<void> {
   if (!report) throw new Error("Reporte no encontrado o sin acceso");
   const orgId = report.orgId;
 
-  const userEmail = user.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isAdmin = await userHasPermission(
     userId,
     orgId,
@@ -1079,7 +1101,7 @@ export async function approveReportClosure(reportId: number): Promise<void> {
   revalidatePath("/app/reports");
 }
 
-export async function rejectReportClosure(
+async function rejectReportClosureImpl(
   reportId: number,
   reason?: string
 ): Promise<void> {
@@ -1100,7 +1122,7 @@ export async function rejectReportClosure(
   if (!report) throw new Error("Reporte no encontrado o sin acceso");
   const orgId = report.orgId;
 
-  const userEmail = user.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isAdmin = await userHasPermission(
     userId,
     orgId,
@@ -1164,7 +1186,7 @@ export async function rejectReportClosure(
   revalidatePath("/app/reports");
 }
 
-export async function reopenReportCase(reportId: number): Promise<void> {
+async function reopenReportCaseImpl(reportId: number): Promise<void> {
   const { userId } = await auth();
   const user = await currentUser();
   if (!userId || !user) throw new Error("No autorizado");
@@ -1177,7 +1199,7 @@ export async function reopenReportCase(reportId: number): Promise<void> {
   if (!report) throw new Error("Reporte no encontrado o sin acceso");
   const orgId = report.orgId;
 
-  const userEmail = user.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isAdmin = await userHasPermission(
     userId,
     orgId,
@@ -1225,7 +1247,7 @@ export async function reopenReportCase(reportId: number): Promise<void> {
  * Admin-only: this overrides an automated compliance policy, not a
  * day-to-day case-management action.
  */
-export async function setLegalHold(
+async function setLegalHoldImpl(
   reportId: number,
   hold: boolean,
   reason?: string
@@ -1242,7 +1264,7 @@ export async function setLegalHold(
   if (!report) throw new Error("Reporte no encontrado o sin acceso");
   const orgId = report.orgId;
 
-  const userEmail = user.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isAdmin = await userHasPermission(
     userId,
     orgId,
@@ -1301,7 +1323,7 @@ export async function setLegalHold(
  * every non-admin/non-viewer member, including the admin's own team who
  * might otherwise have picked it up.
  */
-export async function setReportConfidential(
+async function setReportConfidentialImpl(
   reportId: number,
   isConfidential: boolean
 ): Promise<void> {
@@ -1317,7 +1339,7 @@ export async function setReportConfidential(
   if (!report) throw new Error("Reporte no encontrado o sin acceso");
   const orgId = report.orgId;
 
-  const userEmail = user.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isAdmin = await userHasPermission(
     userId,
     orgId,
@@ -1374,7 +1396,7 @@ export async function setReportConfidential(
  * legalHold is active since a litigation hold requires identity to stay
  * unmodified.
  */
-export async function anonymizeReporterData(
+async function anonymizeReporterDataImpl(
   reportId: number,
   reason?: string
 ): Promise<void> {
@@ -1398,7 +1420,7 @@ export async function anonymizeReporterData(
   if (!report) throw new Error("Reporte no encontrado o sin acceso");
   const orgId = report.orgId;
 
-  const userEmail = user.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isAdmin = await userHasPermission(
     userId,
     orgId,
@@ -1468,7 +1490,7 @@ export async function anonymizeReporterData(
   revalidatePath("/app/reports");
 }
 
-export async function deleteReport(reportId: number): Promise<void> {
+async function deleteReportImpl(reportId: number): Promise<void> {
   const { userId } = await auth();
   const user = await currentUser();
 
@@ -1487,7 +1509,7 @@ export async function deleteReport(reportId: number): Promise<void> {
   }
   const orgId = existingReport.orgId;
 
-  const userEmail = user?.primaryEmailAddress?.emailAddress || undefined;
+  const userEmail = userEmailOf(user) || undefined;
   const canManageOrganization = await userHasPermission(
     userId,
     orgId,
@@ -1519,7 +1541,7 @@ export async function deleteReport(reportId: number): Promise<void> {
   revalidatePath("/app/reports/archived");
 }
 
-export async function updateReportProcessedAt(
+async function updateReportProcessedAtImpl(
   reportId: number,
   processedAt: Date
 ): Promise<void> {
@@ -1538,7 +1560,7 @@ export async function updateReportProcessedAt(
   if (!existingReport) {
     throw new Error("Organization not found");
   }
-  await assertRoleCanWrite(userId, existingReport.orgId);
+  await assertUserCanWriteToReport(reportId);
 
   await prisma.formSubmission.update({
     where: { id: reportId },
@@ -1563,7 +1585,11 @@ export async function updateReportProcessedAt(
   revalidatePath("/app/reports");
 }
 
-export async function bulkUpdateReports(
+// Statuses a bulk action may set. CLOSED is excluded on purpose (see
+// requestReportClosure); ARCHIVED has its own "archive" action.
+const BULK_ALLOWED_STATUSES: ReportStatus[] = ["PENDING", "IN_PROGRESS", "RESOLVED"];
+
+async function bulkUpdateReportsImpl(
   reportIds: number[],
   action: "priority" | "status" | "archive",
   value?: string
@@ -1587,36 +1613,53 @@ export async function bulkUpdateReports(
     where: { id: { in: reportIds } },
     select: { id: true, orgId: true },
   });
+  if (targetReports.length === 0) {
+    throw new Error("Las denuncias seleccionadas ya no existen. Recarga la página.");
+  }
   const orgIds = [...new Set(targetReports.map((r) => r.orgId))];
   for (const orgId of orgIds) {
-    await assertRoleCanWrite(userId, orgId);
+    await assertUserCanWriteToOrg(orgId);
   }
 
   const updateData: Prisma.FormSubmissionUpdateManyArgs["data"] = {};
 
   switch (action) {
-    case "priority":
-      if (!value) throw new Error("Se requiere un valor de prioridad");
-      updateData.priority = value.toUpperCase() as any;
+    case "priority": {
+      const priority = value?.toUpperCase();
+      if (!priority || !Object.values(Priority).includes(priority as Priority)) {
+        throw new Error("Selecciona una prioridad válida");
+      }
+      updateData.priority = priority as Priority;
       break;
-    case "status":
-      if (!value) throw new Error("Se requiere un valor de estado");
-      updateData.status = value.toUpperCase() as any;
+    }
+    case "status": {
+      const status = value?.toUpperCase();
+      if (!status || !BULK_ALLOWED_STATUSES.includes(status as ReportStatus)) {
+        throw new Error(
+          status === "CLOSED"
+            ? "Los casos se cierran uno por uno con «Cerrar caso con conclusiones»"
+            : "Selecciona un estado válido"
+        );
+      }
+      updateData.status = status as ReportStatus;
       break;
+    }
     case "archive":
       updateData.status = "ARCHIVED";
       break;
+    default:
+      throw new Error("Acción masiva no soportada");
   }
 
-  if (Object.keys(updateData).length === 0) return;
+  const existingIds = targetReports.map((r) => r.id);
 
   await prisma.formSubmission.updateMany({
-    where: { id: { in: reportIds } },
+    where: { id: { in: existingIds } },
     data: updateData,
   });
 
   const userName = user?.fullName || "Usuario";
-  const activities = reportIds.map((reportId) => ({
+  const activities = existingIds.map((reportId) => ({
     submissionId: reportId,
     action: `BULK_${action.toUpperCase()}`,
     details: { value, updatedBy: userId },
@@ -1633,27 +1676,22 @@ export async function bulkUpdateReports(
 // REPORT DETAILS METHODS
 // ============================
 
-export async function getReport(reportId: number): Promise<FormSubmission> {
+async function getReportImpl(reportId: number): Promise<FormSubmission> {
   const { userId } = await auth();
   if (!userId) {
     throw new Error("Unauthorized");
   }
 
-  // Mirror resolveReportsScope()'s global-scope check (used by the reports
-  // list) — a superadmin viewing "Todas las organizaciones" sees reports
-  // across every org with no orgId filter, but this detail lookup used to
-  // always scope to resolveOrgId()'s single cookie-selected org. Clicking
-  // into any report belonging to a *different* org than whatever org
-  // happened to be last selected threw "Report not found" even though the
-  // report was right there in the list the admin clicked it from.
-  const { orgId, isGlobalScope } = await resolveReportsScope();
-
-  if (!isGlobalScope && !orgId) {
-    throw new Error("Unauthorized");
-  }
+  // Access is decided by the report's own org, never by the org currently
+  // selected in the ev_org cookie: a user who belongs to several orgs (or a
+  // superadmin, or anyone opening a link from an email notification) used
+  // to get "Report not found" whenever the selected org was a different one.
+  // assertUserCanAccessReport checks membership (or superadmin) in the
+  // report's org, blocked members, and confidential-case visibility.
+  await assertUserCanAccessReport(reportId);
 
   const report = await prisma.formSubmission.findFirst({
-    where: isGlobalScope ? { id: reportId } : { id: reportId, orgId: orgId as string },
+    where: { id: reportId },
     include: {
       department: {
         select: {
@@ -1678,31 +1716,6 @@ export async function getReport(reportId: number): Promise<FormSubmission> {
 
   if (!report) {
     throw new Error("Report not found");
-  }
-
-  if (report.isConfidential) {
-    const isAssigned = report.assignments.some((a) => a.userId === userId);
-    if (!isAssigned) {
-      const user = await currentUser();
-      const userEmail = user?.primaryEmailAddress?.emailAddress;
-      // canViewAllReports is true for ADMIN, VIEWER (oversight), and
-      // SUPER_ADMIN alike — false for a MEMBER who isn't assigned, which
-      // is exactly who a confidential case needs to be hidden from.
-      // Use the report's own org, not the resolver's org — in global scope
-      // they can legitimately differ, and the permission check must run
-      // against the org the report actually belongs to.
-      const canBypass = await userHasPermission(
-        userId,
-        report.orgId,
-        "canViewAllReports",
-        userEmail
-      );
-      if (!canBypass) {
-        throw new Error(
-          "Este caso es confidencial — solo los investigadores asignados y administradores pueden verlo"
-        );
-      }
-    }
   }
 
   // Convert Date objects to strings and handle JsonValue types
@@ -1758,7 +1771,7 @@ export async function getReport(reportId: number): Promise<FormSubmission> {
   };
 }
 
-export async function updateReportPriority(
+async function updateReportPriorityImpl(
   reportId: number,
   newPriority: string
 ) {
@@ -1777,7 +1790,7 @@ export async function updateReportPriority(
   if (!report) {
     throw new Error("Report not found");
   }
-  await assertRoleCanWrite(authUserId, report.orgId);
+  await assertUserCanWriteToReport(reportId);
 
   const actualUserId = authUserId;
   const actualUserName = user?.fullName || "Usuario";
@@ -1807,7 +1820,7 @@ export async function updateReportPriority(
   revalidatePath("/app/reports");
 }
 
-export async function updateReportMetadata(
+async function updateReportMetadataImpl(
   reportId: number,
   data: {
     type?: string | null;
@@ -1826,7 +1839,7 @@ export async function updateReportMetadata(
     select: { orgId: true },
   });
   if (!existingReport) throw new Error("Report not found");
-  await assertRoleCanWrite(userId, existingReport.orgId);
+  await assertUserCanWriteToReport(reportId);
 
   await prisma.formSubmission.update({
     where: { id: reportId },
@@ -1864,7 +1877,7 @@ export async function updateReportMetadata(
   revalidatePath(`/app/reports/${reportId}`);
 }
 
-export async function updateReportSubject(
+async function updateReportSubjectImpl(
   reportId: number,
   subject: string
 ): Promise<void> {
@@ -1882,7 +1895,7 @@ export async function updateReportSubject(
     select: { orgId: true },
   });
   if (!existingReport) throw new Error("Report not found");
-  await assertRoleCanWrite(userId, existingReport.orgId);
+  await assertUserCanWriteToReport(reportId);
 
   await prisma.formSubmission.update({
     where: { id: reportId },
@@ -1905,7 +1918,7 @@ export async function updateReportSubject(
   revalidatePath(`/app/reports/${reportId}`);
 }
 
-export async function getReportAttachments(
+async function getReportAttachmentsImpl(
   reportId: number
 ): Promise<ReportAttachment[]> {
   // Resolves org from the report itself and enforces confidentiality —
@@ -1926,7 +1939,7 @@ export async function getReportAttachments(
   }));
 }
 
-export async function uploadReportAttachment(
+async function uploadReportAttachmentImpl(
   reportId: number,
   file: File
 ): Promise<ReportAttachment> {
@@ -1952,7 +1965,7 @@ export async function uploadReportAttachment(
     [uploaderUser?.firstName, uploaderUser?.lastName]
       .filter(Boolean)
       .join(" ") ||
-    uploaderUser?.primaryEmailAddress?.emailAddress ||
+    userEmailOf(uploaderUser) ||
     "Usuario desconocido";
 
   // Reject oversized files before reading them into memory — Cloudinary's
@@ -2048,7 +2061,7 @@ export async function uploadReportAttachment(
   };
 }
 
-export async function getReportActivities(
+async function getReportActivitiesImpl(
   reportId: number
 ): Promise<ReportActivity[]> {
   // orgId comes from the report itself — see updateReportStatus above.
@@ -2067,7 +2080,7 @@ export async function getReportActivities(
   }));
 }
 
-export async function addReportNote(reportId: number, note: string) {
+async function addReportNoteImpl(reportId: number, note: string) {
   const { userId: authUserId } = await auth();
   const user = await currentUser();
 
@@ -2105,7 +2118,7 @@ export async function addReportNote(reportId: number, note: string) {
 
 // ===== REPORT UPDATES MANAGEMENT =====
 
-export async function getReportUpdates(reportId: number) {
+async function getReportUpdatesImpl(reportId: number) {
   // orgId comes from the report itself — see updateReportStatus above.
   await assertUserCanAccessReport(reportId);
 
@@ -2122,7 +2135,7 @@ export async function getReportUpdates(reportId: number) {
   }
 }
 
-export async function createReportUpdate(
+async function createReportUpdateImpl(
   reportId: number,
   data: {
     title: string;
@@ -2217,7 +2230,7 @@ export async function createReportUpdate(
   }
 }
 
-export async function updateReportUpdate(
+async function updateReportUpdateImpl(
   updateId: number,
   data: {
     title: string;
@@ -2297,7 +2310,7 @@ export async function updateReportUpdate(
   }
 }
 
-export async function deleteReportUpdate(updateId: number) {
+async function deleteReportUpdateImpl(updateId: number) {
   const { userId } = await auth();
   const user = await currentUser();
 
@@ -2420,7 +2433,7 @@ function extractCategory(content: any, source: string): string {
 
 // ===== CUSTOM REPORT ACTIVITIES =====
 
-export async function createCustomReportActivity(
+async function createCustomReportActivityImpl(
   reportId: number,
   data: {
     title: string;
@@ -2807,7 +2820,7 @@ async function notifyTaskAssignment(params: {
   }
 }
 
-export async function createReportTask(
+async function createReportTaskImpl(
   reportId: number,
   data: {
     title: string;
@@ -2888,7 +2901,7 @@ export async function createReportTask(
   return task;
 }
 
-export async function updateReportTask(
+async function updateReportTaskImpl(
   taskId: number,
   data: Partial<{
     title: string;
@@ -2975,7 +2988,7 @@ export async function updateReportTask(
   return updated;
 }
 
-export async function deleteReportTask(taskId: number) {
+async function deleteReportTaskImpl(taskId: number) {
   const { userId } = await auth();
   const user = await currentUser();
   if (!userId || !user) throw new Error("Unauthorized");
@@ -3048,3 +3061,37 @@ export async function reorderReportTasks(
 
   revalidatePath(`/app/reports/${reportId}`);
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const getChartData = safeAction("getChartData", getChartDataImpl);
+export const getCategoryData = safeAction("getCategoryData", getCategoryDataImpl);
+export const getRecentReports = safeAction("getRecentReports", getRecentReportsImpl);
+export const getSeverityDistribution = safeAction("getSeverityDistribution", getSeverityDistributionImpl);
+export const getSourceDistribution = safeAction("getSourceDistribution", getSourceDistributionImpl);
+export const createCustomReportActivity = safeAction("createCustomReportActivity", createCustomReportActivityImpl);
+export const requestReportClosure = safeAction("requestReportClosure", requestReportClosureImpl);
+export const approveReportClosure = safeAction("approveReportClosure", approveReportClosureImpl);
+export const rejectReportClosure = safeAction("rejectReportClosure", rejectReportClosureImpl);
+export const reopenReportCase = safeAction("reopenReportCase", reopenReportCaseImpl);
+export const uploadReportAttachment = safeAction("uploadReportAttachment", uploadReportAttachmentImpl);
+export const getReportUpdates = safeAction("getReportUpdates", getReportUpdatesImpl);
+export const createReportUpdate = safeAction("createReportUpdate", createReportUpdateImpl);
+export const updateReportUpdate = safeAction("updateReportUpdate", updateReportUpdateImpl);
+export const deleteReportUpdate = safeAction("deleteReportUpdate", deleteReportUpdateImpl);
+export const setLegalHold = safeAction("setLegalHold", setLegalHoldImpl);
+export const addReportNote = safeAction("addReportNote", addReportNoteImpl);
+export const updateReportMetadata = safeAction("updateReportMetadata", updateReportMetadataImpl);
+export const updateReportSubject = safeAction("updateReportSubject", updateReportSubjectImpl);
+export const setReportConfidential = safeAction("setReportConfidential", setReportConfidentialImpl);
+export const anonymizeReporterData = safeAction("anonymizeReporterData", anonymizeReporterDataImpl);
+export const createReportTask = safeAction("createReportTask", createReportTaskImpl);
+export const updateReportTask = safeAction("updateReportTask", updateReportTaskImpl);
+export const deleteReportTask = safeAction("deleteReportTask", deleteReportTaskImpl);
+export const bulkUpdateReports = safeAction("bulkUpdateReports", bulkUpdateReportsImpl);
+export const deleteReport = safeAction("deleteReport", deleteReportImpl);
+export const updateReportStatus = safeAction("updateReportStatus", updateReportStatusImpl);
+export const getReportAttachments = safeAction("getReportAttachments", getReportAttachmentsImpl);
+export const getReportActivities = safeAction("getReportActivities", getReportActivitiesImpl);
+export const getReport = safeAction("getReport", getReportImpl);
+export const updateReportPriority = safeAction("updateReportPriority", updateReportPriorityImpl);
+export const updateReportProcessedAt = safeAction("updateReportProcessedAt", updateReportProcessedAtImpl);

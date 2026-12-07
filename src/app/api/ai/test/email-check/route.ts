@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { emailQueue } from "@/modules/app/lib/queue/queue-manager";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // Same Clerk-orgId bug as ai/health/route.ts (this app doesn't use Clerk
 // Organizations, so that was always undefined, making this endpoint always
@@ -17,7 +18,7 @@ export async function POST() {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
-    const requesterEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+    const requesterEmail = userEmailOf(await currentUser());
     if (!requesterEmail || !isSuperAdmin(requesterEmail)) {
       return NextResponse.json({ error: "No autorizado" }, { status: 403 });
     }

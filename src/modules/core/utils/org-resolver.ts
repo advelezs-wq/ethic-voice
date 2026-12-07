@@ -3,6 +3,7 @@ import prisma from "@/modules/prisma/lib/prisma";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import type { FormSubmission } from "@prisma/client";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 /**
  * Resolve active organization id for the authenticated user.
@@ -25,7 +26,7 @@ export async function resolveOrgId(): Promise<string | null> {
 
       if (looksLikeUuid) {
         const user = await currentUser();
-        const email = user?.emailAddresses?.[0]?.emailAddress || "";
+        const email = userEmailOf(user) || "";
         if (email && isSuperAdmin(email)) {
           return fromCookie;
         }
@@ -73,7 +74,7 @@ export async function assertUserCanAccessOrg(orgId: string): Promise<void> {
   });
   if (membership) return;
 
-  const userEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(await currentUser());
   if (userEmail && isSuperAdmin(userEmail)) return;
 
   throw new Error("No autorizado");
@@ -105,7 +106,7 @@ async function assertConfidentialityAllows(
 
   const isAssigned = submission.assignments.some((a) => a.userId === userId);
   if (!isAssigned) {
-    const userEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(await currentUser());
     if (userEmail && isSuperAdmin(userEmail)) return;
     throw new Error(
       "Este caso es confidencial — solo los investigadores asignados y administradores pueden verlo"
@@ -143,7 +144,7 @@ export async function assertUserCanAccessReport(
   // of, even though the rest of the report page loads fine.
   let role = membership?.role;
   if (!membership) {
-    const userEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(await currentUser());
     if (!userEmail || !isSuperAdmin(userEmail)) {
       throw new Error("No autorizado");
     }
@@ -187,7 +188,7 @@ export async function assertUserCanWriteToReport(
 
   let role = membership?.role;
   if (!membership) {
-    const userEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(await currentUser());
     if (!userEmail || !isSuperAdmin(userEmail)) {
       throw new Error("No autorizado");
     }
@@ -203,4 +204,32 @@ export async function assertUserCanWriteToReport(
   await assertConfidentialityAllows(reportId, userId, role!);
 
   return submission;
+}
+
+/**
+ * Org-level write access: the user must be a member of `orgId` with a role
+ * other than VIEWER, or a superadmin. (assertRoleCanWrite in permissions.ts
+ * only blocked VIEWERs, so a signed-in user from another organization could
+ * write to reports they had no membership in.)
+ */
+export async function assertUserCanWriteToOrg(orgId: string): Promise<void> {
+  const { userId } = await auth();
+  if (!userId) {
+    throw new Error("No autorizado");
+  }
+
+  const membership = await prisma.organizationMembership.findUnique({
+    where: { userId_orgId: { userId, orgId } },
+    select: { role: true },
+  });
+
+  if (!membership) {
+    const userEmail = userEmailOf(await currentUser());
+    if (userEmail && isSuperAdmin(userEmail)) return;
+    throw new Error("No tienes acceso a esta organización");
+  }
+
+  if (membership.role === "VIEWER") {
+    throw new Error("Tu rol es de solo lectura — no puedes realizar esta acción");
+  }
 }

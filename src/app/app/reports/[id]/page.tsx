@@ -8,6 +8,7 @@ import { ReportSidebar } from "@/modules/app/components/report/ReportSidebar";
 import { ReportTabsContainer } from "@/modules/app/components/report/ReportTabsContainer";
 import { ReportError } from "@/modules/app/components/report/ReportError";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface ReportDetailsPageProps {
   params: Promise<{
     id: string;
@@ -24,7 +25,7 @@ export default async function ReportDetailsPage({
   }
 
   try {
-    const report = await getReport(reportId);
+    const report = await unwrap(getReport(reportId));
     const parsedContent = parseReportContent(report.content);
 
     if (!parsedContent) {

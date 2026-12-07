@@ -3,6 +3,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { enforcePlanLimits } from "@/modules/core/utils/plan-enforcement.utils";
 import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function POST(
   req: NextRequest,
@@ -30,7 +31,7 @@ export async function POST(
       where: { userId_orgId: { userId, orgId } },
     });
     if (requesterMembership?.role !== "ADMIN") {
-      const requesterEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+      const requesterEmail = userEmailOf(await currentUser());
       if (!requesterEmail || !isSuperAdmin(requesterEmail)) {
         return NextResponse.json({ error: "No autorizado" }, { status: 403 });
       }

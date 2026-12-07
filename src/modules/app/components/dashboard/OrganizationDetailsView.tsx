@@ -46,6 +46,7 @@ const SUB_STATUS_LABEL: Record<string, string> = {
 };
 import { SeverityIndicator } from "../dashboard/SeverityIndicator";
 
+import { unwrap } from "@/lib/actions/action-result";
 type OrgSection = "resumen" | "denuncias" | "plan" | "miembros" | "analitica";
 type MemberRole = "ADMIN" | "MEMBER" | "VIEWER";
 
@@ -252,12 +253,12 @@ export function OrganizationDetailsView({ data }: OrganizationDetailsViewProps) 
     try {
       const [chartData, categoryData, departments, severityDistribution, sourceDistribution, recentReports] =
         await Promise.all([
-          getChartData(organization.id),
-          getCategoryData(organization.id),
-          getDepartmentsWithStats(organization.id),
-          getSeverityDistribution(organization.id),
-          getSourceDistribution(organization.id),
-          getRecentReports(organization.id, 10),
+          unwrap(getChartData(organization.id)),
+          unwrap(getCategoryData(organization.id)),
+          unwrap(getDepartmentsWithStats(organization.id)),
+          unwrap(getSeverityDistribution(organization.id)),
+          unwrap(getSourceDistribution(organization.id)),
+          unwrap(getRecentReports(organization.id, 10)),
         ]);
 
       const stats = statsRef.current;

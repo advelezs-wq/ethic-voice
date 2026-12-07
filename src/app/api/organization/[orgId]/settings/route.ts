@@ -6,6 +6,7 @@ import { PlanRestrictionReason } from "@/types/auth.types";
 import prisma from "@/modules/prisma/lib/prisma";
 import { getUserPermissions } from "@/modules/core/utils/permissions";
 import { DOMAIN_RE, brandingCapabilities } from "@/modules/core/utils/org-branding";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 interface OrganizationSettings {
   // Basic settings (all plans)
@@ -56,7 +57,7 @@ export async function GET(
     const permissions = await getUserPermissions(
       userId,
       orgId,
-      user?.primaryEmailAddress?.emailAddress
+      userEmailOf(user)
     );
     if (!permissions.canManageOrganization) {
       return NextResponse.json(
@@ -201,7 +202,7 @@ export async function PATCH(
     const permissions = await getUserPermissions(
       userId,
       orgId,
-      user?.primaryEmailAddress?.emailAddress
+      userEmailOf(user)
     );
     if (!permissions.canManageOrganization) {
       return NextResponse.json(

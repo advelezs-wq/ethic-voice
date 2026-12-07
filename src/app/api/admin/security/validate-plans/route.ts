@@ -8,6 +8,7 @@ import {
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import prisma from "@/modules/prisma/lib/prisma";
 import { verifyCronOrAdminRequest } from "@/lib/security/cron-auth";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 /**
  * Admin endpoint for running security validation on all organizations
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
       // which is true for a large share of paying customers — not a
       // platform superadmin. Use the actual superadmin email allowlist.
       const clerkUser = await currentUser();
-      const userEmail = clerkUser?.primaryEmailAddress?.emailAddress;
+      const userEmail = userEmailOf(clerkUser);
       if (!userEmail || !isSuperAdmin(userEmail)) {
         return NextResponse.json(
           { error: "Super admin access required" },

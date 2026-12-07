@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import prisma from "@/modules/prisma/lib/prisma";
+import { superAdminEmails as listSuperAdminEmails } from "@/modules/core/utils/super-admin";
 import { createUser, deleteUser, updateUser } from "@/modules/prisma/lib/users";
 import { clerkClient, WebhookEvent } from "@clerk/nextjs/server";
 import { User } from "@prisma/client";
@@ -231,8 +232,7 @@ export async function POST(req: Request) {
         });
       }
 
-      const superAdminEmails =
-        process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAILS?.split(",") || [];
+      const superAdminEmails = listSuperAdminEmails();
 
       if (superAdminEmails.length === 0) {
         return new Response("Organization created", { status: 200 });

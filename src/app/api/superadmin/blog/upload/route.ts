@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest) {
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const me = await currentUser();
-  const email = me?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(me) || "";
   if (!email || !isSuperAdmin(email)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

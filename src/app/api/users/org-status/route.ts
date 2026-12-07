@@ -3,6 +3,8 @@ import { clerkClient, createClerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { superAdminEmails } from "@/modules/core/utils/super-admin";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // ✅ Helper function to get Clerk client safely
 function getClerkClient() {
@@ -40,7 +42,7 @@ export async function GET() {
     const clerkCurrentUser = await currentUser();
     console.log("🔍 [DEBUG] Current user from Clerk:", {
       id: clerkCurrentUser?.id,
-      email: clerkCurrentUser?.primaryEmailAddress?.emailAddress,
+      email: userEmailOf(clerkCurrentUser),
     });
 
     // ✅ Get Clerk client safely
@@ -95,7 +97,8 @@ export async function GET() {
       adminStatus: {
         isAdmin: false,
         email: null as string | null,
-        adminEmails: process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAILS || "not_set",
+        // Never expose the superadmin list itself: this endpoint answers any signed-in user.
+        adminEmails: superAdminEmails().length ? `configurados (${superAdminEmails().length})` : "not_set",
       },
       syncStatus: {
         clerkUserExists: false,
@@ -112,14 +115,14 @@ export async function GET() {
     if (clerkCurrentUser) {
       debugData.clerkData = {
         id: clerkCurrentUser.id,
-        email: clerkCurrentUser.primaryEmailAddress?.emailAddress,
+        email: userEmailOf(clerkCurrentUser),
         firstName: clerkCurrentUser.firstName,
         lastName: clerkCurrentUser.lastName,
         createdAt: clerkCurrentUser.createdAt,
       };
       debugData.syncStatus.clerkUserExists = true;
       debugData.adminStatus.email =
-        clerkCurrentUser.primaryEmailAddress?.emailAddress ?? null;
+        userEmailOf(clerkCurrentUser) ?? null;
 
       if (debugData.adminStatus.email) {
         debugData.adminStatus.isAdmin = isSuperAdmin(

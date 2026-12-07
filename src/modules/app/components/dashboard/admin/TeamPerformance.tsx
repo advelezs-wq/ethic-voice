@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Card, CardHeader, CardBody } from "@heroui/card";
 import { getTeamPerformance } from "@/actions/team.actions";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface TeamPerformanceProps {
   organizationId: string;
 }
@@ -26,7 +27,7 @@ export const TeamPerformance: React.FC<TeamPerformanceProps> = ({
   useEffect(() => {
     async function fetchTeamData() {
       try {
-        const data = await getTeamPerformance(organizationId);
+        const data = await unwrap(getTeamPerformance(organizationId));
         setTeamStats(data);
       } catch (error) {
         console.error("Error fetching team performance:", error);

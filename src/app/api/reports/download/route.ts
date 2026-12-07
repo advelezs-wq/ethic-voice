@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 import { getReportsWithFilters } from "@/actions/reports.actions";
 import { getReportsStats } from "@/actions/reports-stats";
 import { resolveReportScopeUserId } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,7 +20,7 @@ export async function POST(req: NextRequest) {
     const scopeUserId = await resolveReportScopeUserId(
       userId,
       orgId,
-      clerkUser?.primaryEmailAddress?.emailAddress
+      userEmailOf(clerkUser)
     );
 
     const body = await req.json();

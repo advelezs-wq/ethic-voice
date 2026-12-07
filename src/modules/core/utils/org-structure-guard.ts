@@ -4,6 +4,7 @@ import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { getOrganizationPlanInfo } from "@/modules/core/utils/subscription.utils";
 import { getPlanPermissions, PlanType } from "@/types/subscription.types";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // Auth + plan gate shared by the areas/positions catalog routes
 // (Configuración Avanzada → Estructura de la organización, Grow/Grow Pro/
@@ -21,7 +22,7 @@ export async function requireOrgStructureAccess(orgId: string) {
     }),
     currentUser(),
   ]);
-  const requesterEmail = requesterClerkUser?.primaryEmailAddress?.emailAddress;
+  const requesterEmail = userEmailOf(requesterClerkUser);
   const requesterIsSuperAdmin = Boolean(
     requesterEmail && isSuperAdmin(requesterEmail)
   );

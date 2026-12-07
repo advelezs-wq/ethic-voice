@@ -5,12 +5,13 @@ import prisma from "@/modules/prisma/lib/prisma";
 import { BlogPostForm } from "@/modules/blog/components/BlogPostForm";
 import { BlogPostStatus } from "@prisma/client";
 import Link from "next/link";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 type Props = { params: Promise<{ id: string }> };
 
 export default async function EditBlogPostPage({ params }: Props) {
   const user = await currentUser();
-  const email = user?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(user) || "";
   if (!email || !isSuperAdmin(email)) redirect("/app");
 
   const { id } = await params;

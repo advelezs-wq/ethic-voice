@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { addToast } from "@/modules/core/utils/safe-toast";
 
+import { unwrap } from "@/lib/actions/action-result";
 export const PublishFormBtn = ({ id }: { id: number }) => {
   const { onOpen, isOpen, onOpenChange } = useDisclosure();
   const [loading, startTransition] = useTransition();
@@ -19,7 +20,7 @@ export const PublishFormBtn = ({ id }: { id: number }) => {
 
   const publishForm = async () => {
     try {
-      await PublishForm(id);
+      await unwrap(PublishForm(id));
       addToast({
         title: "Publicado",
         description: "Este formulario ya es público",

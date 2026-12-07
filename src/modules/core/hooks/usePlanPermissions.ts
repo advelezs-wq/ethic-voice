@@ -15,6 +15,7 @@ import {
   PlanRestrictionReason,
 } from "@/types/auth.types";
 import { isSuperAdmin } from "../utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 interface UsePlanPermissionsReturn {
   // Plan information
@@ -59,7 +60,7 @@ export function usePlanPermissions(): UsePlanPermissionsReturn {
 
   const fetchPlanInfo = useCallback(async () => {
     // Check if user is super admin first - they get full permissions
-    const userEmail = user?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(user);
     if (userEmail && isSuperAdmin(userEmail)) {
       console.log(
         "👑 [PLAN-PERMISSIONS] Super admin detected, granting full permissions"

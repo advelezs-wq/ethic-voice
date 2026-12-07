@@ -20,6 +20,7 @@ import { formSchema, formSchemaType } from "../lib/schemas/form";
 import { CreateForm } from "@/actions/form";
 import { useRouter } from "next/navigation";
 
+import { unwrap } from "@/lib/actions/action-result";
 export const CreateFormBtn = () => {
   const { isOpen, onOpen, onOpenChange } = useDisclosure();
 
@@ -31,7 +32,7 @@ export const CreateFormBtn = () => {
 
   const onSubmit = async (values: formSchemaType) => {
     try {
-      const formId = await CreateForm(values);
+      const formId = await unwrap(CreateForm(values));
 
       addToast({
         title: "Formulario creado",

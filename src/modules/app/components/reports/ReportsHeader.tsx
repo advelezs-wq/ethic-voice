@@ -37,7 +37,6 @@ export function ReportsHeader({
 }: ReportsHeaderProps) {
   const { isOpen, onOpen, onOpenChange } = useDisclosure();
   const [bulkActionType, setBulkActionType] = useState<string>("");
-  const [selectedAssignee, setSelectedAssignee] = useState<string>("");
   const [selectedStatus, setSelectedStatus] = useState<string>("");
   const [selectedPriority, setSelectedPriority] = useState<string>("");
   const [exportingFormat, setExportingFormat] = useState<
@@ -56,9 +55,6 @@ export function ReportsHeader({
     let value: string | undefined;
 
     switch (bulkActionType) {
-      case "assign":
-        value = selectedAssignee;
-        break;
       case "status":
         value = selectedStatus;
         break;
@@ -70,7 +66,6 @@ export function ReportsHeader({
     onBulkAction(bulkActionType, value);
     onOpenChange();
     // Reset selections
-    setSelectedAssignee("");
     setSelectedStatus("");
     setSelectedPriority("");
   };
@@ -215,39 +210,6 @@ export function ReportsHeader({
 
   const getBulkActionModalContent = () => {
     switch (bulkActionType) {
-      case "assign":
-        return (
-          <>
-            <ModalHeader>Asignar responsable</ModalHeader>
-            <ModalBody>
-              <p className="mb-4">
-                Selecciona un investigador para asignar los {selectedCount}{" "}
-                reportes seleccionados:
-              </p>
-              <Select
-                label="Investigador"
-                placeholder="Selecciona un investigador"
-                selectedKeys={selectedAssignee ? [selectedAssignee] : []}
-                onSelectionChange={(keys) =>
-                  setSelectedAssignee(Array.from(keys)[0] as string)
-                }
-              >
-                <SelectItem key="user1">
-                  Ana García - 12 casos activos
-                </SelectItem>
-                <SelectItem key="user2">
-                  Carlos López - 8 casos activos
-                </SelectItem>
-                <SelectItem key="user3">
-                  María Rodríguez - 15 casos activos
-                </SelectItem>
-                <SelectItem key="user4">
-                  Juan Martínez - 5 casos activos
-                </SelectItem>
-              </Select>
-            </ModalBody>
-          </>
-        );
       case "status":
         return (
           <>
@@ -267,10 +229,12 @@ export function ReportsHeader({
               >
                 <SelectItem key="pending">Pendiente</SelectItem>
                 <SelectItem key="in_progress">En progreso</SelectItem>
-                <SelectItem key="under_review">En revisión</SelectItem>
                 <SelectItem key="resolved">Resuelto</SelectItem>
-                <SelectItem key="closed">Cerrado</SelectItem>
               </Select>
+              <p className="mt-2 text-xs text-slate-500">
+                Para cerrar un caso entra a la denuncia y usa «Cerrar caso con
+                conclusiones»: requiere el resultado y un resumen de lo actuado.
+              </p>
             </ModalBody>
           </>
         );
@@ -371,15 +335,6 @@ export function ReportsHeader({
             </DropdownTrigger>
             <DropdownMenu>
               <DropdownItem
-                key="assign"
-                startContent={
-                  <i className="icon-[lucide--user-round-plus] size-4" />
-                }
-                onPress={() => handleBulkActionClick("assign")}
-              >
-                Asignar investigador
-              </DropdownItem>
-              <DropdownItem
                 key="status"
                 startContent={<i className="icon-[lucide--repeat] size-4" />}
                 onPress={() => handleBulkActionClick("status")}
@@ -479,7 +434,6 @@ export function ReportsHeader({
                   color="primary"
                   onPress={handleBulkActionConfirm}
                   isDisabled={
-                    (bulkActionType === "assign" && !selectedAssignee) ||
                     (bulkActionType === "status" && !selectedStatus) ||
                     (bulkActionType === "priority" && !selectedPriority)
                   }

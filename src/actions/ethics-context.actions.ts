@@ -1,5 +1,6 @@
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import prisma from "@/modules/prisma/lib/prisma";
@@ -9,6 +10,7 @@ import {
   EthicalContextInput,
   ethicalContextSchema,
 } from "@/modules/app/lib/schemas/ethics-context";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // This module is Premium-only. Every action re-verifies both org membership
 // (ADMIN role) and plan gating server-side — the API/UI gating in
@@ -26,7 +28,7 @@ async function assertPremiumAdmin(orgId: string): Promise<string> {
     getOrganizationPlanInfo(orgId),
   ]);
 
-  const userEmail = user?.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isSuper = Boolean(userEmail && isSuperAdmin(userEmail));
 
   if (!isSuper) {
@@ -43,7 +45,7 @@ async function assertPremiumAdmin(orgId: string): Promise<string> {
   return userId;
 }
 
-export async function getEthicalContext(orgId: string) {
+async function getEthicalContextImpl(orgId: string) {
   await assertPremiumAdmin(orgId);
 
   const context = await prisma.organizationEthicalContext.findUnique({
@@ -53,7 +55,7 @@ export async function getEthicalContext(orgId: string) {
   return context;
 }
 
-export async function upsertEthicalContext(
+async function upsertEthicalContextImpl(
   orgId: string,
   input: EthicalContextInput
 ) {
@@ -83,7 +85,7 @@ export async function upsertEthicalContext(
   return context;
 }
 
-export async function listEthicalDocuments(orgId: string) {
+async function listEthicalDocumentsImpl(orgId: string) {
   await assertPremiumAdmin(orgId);
 
   return prisma.ethicalContextDocument.findMany({
@@ -92,7 +94,7 @@ export async function listEthicalDocuments(orgId: string) {
   });
 }
 
-export async function setEthicalDocumentActive(
+async function setEthicalDocumentActiveImpl(
   orgId: string,
   documentId: number,
   isActive: boolean
@@ -117,7 +119,7 @@ export async function setEthicalDocumentActive(
   return document;
 }
 
-export async function deleteEthicalDocument(
+async function deleteEthicalDocumentImpl(
   orgId: string,
   documentId: number
 ) {
@@ -133,3 +135,10 @@ export async function deleteEthicalDocument(
 
   revalidatePath("/app/settings");
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const deleteEthicalDocument = safeAction("deleteEthicalDocument", deleteEthicalDocumentImpl);
+export const getEthicalContext = safeAction("getEthicalContext", getEthicalContextImpl);
+export const listEthicalDocuments = safeAction("listEthicalDocuments", listEthicalDocumentsImpl);
+export const setEthicalDocumentActive = safeAction("setEthicalDocumentActive", setEthicalDocumentActiveImpl);
+export const upsertEthicalContext = safeAction("upsertEthicalContext", upsertEthicalContextImpl);

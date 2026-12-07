@@ -17,6 +17,7 @@ import {
   withPrintFallbackBanner,
 } from "@/modules/app/services/pdf-generator.service";
 import { getFullDashboardData } from "@/modules/app/services/dashboard-data.service";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function POST(request: NextRequest) {
   try {
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
     const permissions = await getUserPermissions(
       userId,
       orgId,
-      user?.primaryEmailAddress?.emailAddress
+      userEmailOf(user)
     );
     if (!permissions.canViewAllReports) {
       return NextResponse.json(

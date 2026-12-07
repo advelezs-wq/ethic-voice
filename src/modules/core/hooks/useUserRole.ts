@@ -5,6 +5,7 @@ import { useUser } from "@clerk/nextjs";
 import { UserRole, RoleContext } from "@/types/auth.types";
 import { getRolePermissions, isSuperAdmin } from "../utils/permissions";
 import { useOrganization } from "@/modules/app/hooks/useOrganization";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // Una sola petición por (usuario, organización), compartida entre todos los
 // componentes que usan el hook (menú, header, página), y recordada durante la
@@ -72,7 +73,7 @@ export function useUserRole(): RoleContext & { isLoading: boolean } {
     }
 
     // Check if user is super admin
-    const userEmail = user?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(user);
     if (userEmail && isSuperAdmin(userEmail)) {
       setRoleContext({
         role: UserRole.SUPER_ADMIN,
@@ -101,13 +102,13 @@ export function useUserRole(): RoleContext & { isLoading: boolean } {
         const key = `${user?.id ?? "anon"}:${orgId}`;
         const cached = readCache(key);
         if (cached) {
-          setRoleContext({ ...cached, isSuperAdmin: false });
+          setRoleContext({ ...cached, isSuperAdmin: cached.role === UserRole.SUPER_ADMIN });
           if (!cancelled) setIsLoading(false);
         }
         const fresh = await fetchRole(orgId, key);
         if (cancelled) return;
         if (fresh) {
-          setRoleContext({ ...fresh, isSuperAdmin: false });
+          setRoleContext({ ...fresh, isSuperAdmin: fresh.role === UserRole.SUPER_ADMIN });
         } else if (!cached) {
           setRoleContext({
             role: UserRole.ORG_MEMBER,

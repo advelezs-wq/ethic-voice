@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
+import { primaryEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
@@ -65,7 +66,7 @@ export async function GET(req: NextRequest) {
   // accept it under a completely different Clerk account and join with
   // whatever role — including ADMIN — the invite carried.
   const clerkUser = await currentUser();
-  const signedInEmail = clerkUser?.primaryEmailAddress?.emailAddress?.toLowerCase();
+  const signedInEmail = primaryEmailOf(clerkUser)?.toLowerCase();
   if (!signedInEmail || signedInEmail !== invite.email.toLowerCase()) {
     const mismatch = new URL("/auth/invite-status?reason=email_mismatch", req.url);
     return NextResponse.redirect(mismatch);

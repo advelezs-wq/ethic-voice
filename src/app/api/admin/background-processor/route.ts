@@ -4,6 +4,7 @@ import { currentUser } from "@clerk/nextjs/server";
 import { backgroundProcessor } from "@/modules/app/lib/background-processor";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { verifyCronOrAdminRequest } from "@/lib/security/cron-auth";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
     // actual platform superadmin.
     if (!verifyCronOrAdminRequest(request)) {
       const clerkUser = await currentUser();
-      const userEmail = clerkUser?.primaryEmailAddress?.emailAddress;
+      const userEmail = userEmailOf(clerkUser);
       if (!userEmail || !isSuperAdmin(userEmail)) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
   try {
     if (!verifyCronOrAdminRequest(request)) {
       const clerkUser = await currentUser();
-      const userEmail = clerkUser?.primaryEmailAddress?.emailAddress;
+      const userEmail = userEmailOf(clerkUser);
       if (!userEmail || !isSuperAdmin(userEmail)) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { getUserPermissions } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function POST(request: NextRequest) {
   try {
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
     const permissions = await getUserPermissions(
       userId,
       organizationId,
-      user?.primaryEmailAddress?.emailAddress
+      userEmailOf(user)
     );
     if (!permissions.canManageOrganization) {
       return NextResponse.json(

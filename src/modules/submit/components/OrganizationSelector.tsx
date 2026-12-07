@@ -6,6 +6,7 @@ import { Organization } from "@prisma/client";
 import { useRouter } from "next/navigation";
 import { searchOrganizationsPublic } from "@/actions/ethicline.actions";
 
+import { unwrap } from "@/lib/actions/action-result";
 type OrgSearchResult = Pick<
   Organization,
   "id" | "name" | "slug" | "logoUrl" | "brandColor" | "isActive"
@@ -37,7 +38,7 @@ export function OrganizationSelector({ onSelect }: OrganizationSelectorProps) {
 
     setIsSearching(true);
     debounceRef.current = setTimeout(async () => {
-      const orgs = await searchOrganizationsPublic(trimmed);
+      const orgs = await unwrap(searchOrganizationsPublic(trimmed));
       setResults(orgs);
       setHasSearched(true);
       setIsSearching(false);

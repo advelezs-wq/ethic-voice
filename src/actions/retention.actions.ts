@@ -1,17 +1,19 @@
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { resolveOrgId } from "@/modules/core/utils/org-resolver";
 import { userHasPermission } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export interface CaseRetentionPolicy {
   caseRetentionDays: number | null;
   autoDeleteOnRetentionExpiry: boolean;
 }
 
-export async function getCaseRetentionPolicy(): Promise<CaseRetentionPolicy> {
+async function getCaseRetentionPolicyImpl(): Promise<CaseRetentionPolicy> {
   const orgId = await resolveOrgId();
   if (!orgId) throw new Error("No autorizado");
 
@@ -33,7 +35,7 @@ export async function getCaseRetentionPolicy(): Promise<CaseRetentionPolicy> {
  * queue for admin review instead of being deleted automatically — orgs
  * opt into full automation explicitly.
  */
-export async function updateCaseRetentionPolicy(
+async function updateCaseRetentionPolicyImpl(
   policy: CaseRetentionPolicy
 ): Promise<void> {
   const { userId } = await auth();
@@ -41,7 +43,7 @@ export async function updateCaseRetentionPolicy(
   const user = await currentUser();
   if (!userId || !orgId || !user) throw new Error("No autorizado");
 
-  const userEmail = user.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isAdmin = await userHasPermission(
     userId,
     orgId,
@@ -82,7 +84,7 @@ export interface RetentionPendingCase {
 // Closed cases whose retention window has passed, aren't under legal hold,
 // and belong to orgs that haven't opted into automatic deletion — these
 // need a human to look at them.
-export async function getCasesPendingRetentionReview(): Promise<
+async function getCasesPendingRetentionReviewImpl(): Promise<
   RetentionPendingCase[]
 > {
   const orgId = await resolveOrgId();
@@ -120,3 +122,8 @@ export async function getCasesPendingRetentionReview(): Promise<
     retentionExpiresAt: c.retentionExpiresAt?.toISOString() || null,
   }));
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const getCaseRetentionPolicy = safeAction("getCaseRetentionPolicy", getCaseRetentionPolicyImpl);
+export const updateCaseRetentionPolicy = safeAction("updateCaseRetentionPolicy", updateCaseRetentionPolicyImpl);
+export const getCasesPendingRetentionReview = safeAction("getCasesPendingRetentionReview", getCasesPendingRetentionReviewImpl);

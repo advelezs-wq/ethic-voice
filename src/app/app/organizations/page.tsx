@@ -6,6 +6,7 @@ import { useUser } from "@clerk/nextjs";
 import { Spinner } from "@heroui/react";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { SuperAdminOrganizationsView } from "@/modules/app/components/dashboard/super-admin/SuperAdminOrganizationsView";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 /**
  * Listado de organizaciones: solo para superadmins. Los clientes se crean
@@ -14,7 +15,7 @@ import { SuperAdminOrganizationsView } from "@/modules/app/components/dashboard/
 export default function OrganizationsPage() {
   const { isLoaded, user } = useUser();
   const router = useRouter();
-  const email = user?.primaryEmailAddress?.emailAddress;
+  const email = userEmailOf(user);
   const superAdmin = Boolean(email && isSuperAdmin(email));
 
   useEffect(() => {

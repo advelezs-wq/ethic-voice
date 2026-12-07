@@ -18,6 +18,7 @@ import {
 } from "@/actions/org-structure.actions";
 import { Switch, RadioGroup, Radio, Textarea } from "@heroui/react";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface Step1PersonalProps {
   organizationId: string;
 }
@@ -37,8 +38,8 @@ export function Step1Personal({ organizationId }: Step1PersonalProps) {
   useEffect(() => {
     let active = true;
     Promise.all([
-      getPublicAreaOptions(organizationId),
-      getPublicPositionOptions(organizationId),
+      unwrap(getPublicAreaOptions(organizationId)),
+      unwrap(getPublicPositionOptions(organizationId)),
     ]).then(([areas, posts]) => {
       if (!active) return;
       setDepartments(areas);

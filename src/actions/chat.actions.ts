@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -8,6 +9,7 @@ import { notificationsService } from "@/modules/app/services/notifications.servi
 import { Prisma } from "@prisma/client";
 import { pusherServer } from "@/modules/app/lib/pusher";
 import { v2 as cloudinary } from "cloudinary";
+import { primaryEmailOf } from "@/modules/core/utils/super-admin";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -57,7 +59,7 @@ export interface ChatMessage {
   readBy: Array<{ userId: string; userName: string; readAt: string; avatarUrl?: string }>;
 }
 
-export async function getReportMessages(
+async function getReportMessagesImpl(
   reportId: number,
   options?: {
     includeInternal?: boolean;
@@ -211,7 +213,7 @@ export async function getReportMessages(
 // caller-supplied orgId, so a caller can't probe another organization's
 // roster by passing an arbitrary reportId — access is denied the same way
 // reading the report itself would be.
-export async function searchMentionCandidates(
+async function searchMentionCandidatesImpl(
   reportId: number,
   query: string
 ): Promise<Array<{ userId: string; userName: string }>> {
@@ -252,7 +254,7 @@ export async function searchMentionCandidates(
     }));
 }
 
-export async function sendMessage(
+async function sendMessageImpl(
   reportId: number,
   content: string,
   options?: {
@@ -284,7 +286,7 @@ export async function sendMessage(
         content,
         authorId: userId,
         authorName: user.fullName || "Unknown User",
-        authorEmail: user.emailAddresses[0]?.emailAddress,
+        authorEmail: primaryEmailOf(user),
         isInternal: options?.isInternal || false,
         parentId: options?.parentId,
         mentions: options?.mentions || [],
@@ -439,7 +441,7 @@ export async function sendMessage(
   return fullMessage;
 }
 
-export async function editMessage(
+async function editMessageImpl(
   messageId: number,
   content: string
 ): Promise<ChatMessage> {
@@ -523,7 +525,7 @@ export async function editMessage(
   };
 }
 
-export async function deleteMessage(messageId: number): Promise<void> {
+async function deleteMessageImpl(messageId: number): Promise<void> {
   const { userId } = await auth();
 
   if (!userId) {
@@ -559,7 +561,7 @@ export async function deleteMessage(messageId: number): Promise<void> {
   revalidatePath(`/app/reports/${message.submissionId}`);
 }
 
-export async function toggleReaction(
+async function toggleReactionImpl(
   messageId: number,
   emoji: string
 ): Promise<void> {
@@ -617,7 +619,7 @@ export async function toggleReaction(
   revalidatePath(`/app/reports/${message.submissionId}`);
 }
 
-export async function markAsRead(messageIds: number[]): Promise<void> {
+async function markAsReadImpl(messageIds: number[]): Promise<void> {
   const { userId } = await auth();
   const user = await currentUser();
 
@@ -665,7 +667,7 @@ export async function markAsRead(messageIds: number[]): Promise<void> {
 
 const MAX_CHAT_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
 
-export async function uploadAttachment(formData: FormData): Promise<{
+async function uploadAttachmentImpl(formData: FormData): Promise<{
   id: number;
   filename: string;
   fileUrl: string;
@@ -673,9 +675,26 @@ export async function uploadAttachment(formData: FormData): Promise<{
   mimeType: string;
 }> {
   const { userId } = await auth();
-  const orgId = await (await import("@/modules/core/utils/org-resolver")).resolveOrgId();
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
 
-  if (!userId || !orgId) {
+  // Resolve the org from the report being written to, not from the ev_org
+  // cookie: a superadmin (no membership) or a user with several orgs whose
+  // selected org differs from the report's got "Unauthorized" here.
+  const reportIdRaw = formData.get("reportId");
+  const reportId = reportIdRaw ? Number(reportIdRaw) : NaN;
+  let orgId: string | null;
+  if (Number.isInteger(reportId) && reportId > 0) {
+    orgId = (
+      await (
+        await import("@/modules/core/utils/org-resolver")
+      ).assertUserCanWriteToReport(reportId)
+    ).orgId;
+  } else {
+    orgId = await (await import("@/modules/core/utils/org-resolver")).resolveOrgId();
+  }
+  if (!orgId) {
     throw new Error("Unauthorized");
   }
 
@@ -786,3 +805,13 @@ function processReactions(
     ...data,
   }));
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const uploadAttachment = safeAction("uploadAttachment", uploadAttachmentImpl);
+export const searchMentionCandidates = safeAction("searchMentionCandidates", searchMentionCandidatesImpl);
+export const getReportMessages = safeAction("getReportMessages", getReportMessagesImpl);
+export const sendMessage = safeAction("sendMessage", sendMessageImpl);
+export const editMessage = safeAction("editMessage", editMessageImpl);
+export const deleteMessage = safeAction("deleteMessage", deleteMessageImpl);
+export const toggleReaction = safeAction("toggleReaction", toggleReactionImpl);
+export const markAsRead = safeAction("markAsRead", markAsReadImpl);

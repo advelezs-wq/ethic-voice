@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // app/modules/app/services/submission-processor.service.ts
 import prisma from "@/modules/prisma/lib/prisma";
+import { superAdminEmails } from "@/modules/core/utils/super-admin";
 import { SubmissionSource } from "@/types/submission.types";
 import { Severity, Priority } from "@prisma/client";
 import { createTrackingCode } from "@/actions/tracking.actions";
@@ -873,7 +874,7 @@ export class SubmissionProcessorService {
         where: {
           orgId,
           role: "ADMIN",
-          user: { email: { notIn: (process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAILS || "").split(",").filter(Boolean) } },
+          user: { email: { notIn: superAdminEmails(), mode: "insensitive" } },
         },
         include: {
           user: true,

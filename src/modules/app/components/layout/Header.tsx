@@ -17,6 +17,7 @@ import {
 } from "@heroui/react";
 import { useSidebar } from "../../context/SidebarContext";
 import { useUserRole } from "@/modules/core/hooks/useUserRole";
+import { UserRole } from "@/types/auth.types";
 import { NotificationBell } from "../notifications/NotificationBell";
 import { CreateReportModal } from "../reports/CreateReportModal";
 import { Button as AppButton } from "@/modules/app/components/ui";
@@ -47,7 +48,7 @@ export function Header() {
   const pathname = usePathname();
   const section = SECTIONS.find(([prefix]) => pathname?.startsWith(prefix))?.[1];
   const { toggleSidebar } = useSidebar();
-  const { permissions, isSuperAdmin, isLoading: roleLoading } = useUserRole();
+  const { role, permissions, isSuperAdmin, isLoading: roleLoading } = useUserRole();
   const { currentOrganization, organizations, switchOrganization, setCurrentOrganization } =
     useOrganization();
   const { isLoaded: _userLoaded } = useUser();
@@ -144,7 +145,11 @@ export function Header() {
         {!isSuperAdmin && !roleLoading && (
           <span className="ev-label hidden items-center gap-2 text-ev-mute xl:inline-flex">
             <span className="h-1.5 w-1.5 bg-ev-signal" aria-hidden />
-            {permissions.canManageOrganization ? "Administrador" : "Investigador"}
+            {permissions.canManageOrganization
+              ? "Administrador"
+              : role === UserRole.ORG_VIEWER
+                ? "Solo lectura"
+                : "Investigador"}
           </span>
         )}
         {/* Create Report Button - Only for Admins */}

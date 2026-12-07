@@ -4,6 +4,7 @@ import { getOrganizationDetails } from "@/actions/superadmin.actions";
 import { currentUser } from "@clerk/nextjs/server";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { OrganizationDetailsView } from "@/modules/app/components/dashboard/OrganizationDetailsView";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 interface OrganizationDetailsPageProps {
   params: Promise<{
@@ -22,7 +23,7 @@ export default async function OrganizationDetailsPage({
 
   // Check if user is super admin
   const clerkUser = await currentUser();
-  const userEmail = clerkUser?.emailAddresses[0]?.emailAddress;
+  const userEmail = userEmailOf(clerkUser);
 
   if (!userEmail || !isSuperAdmin(userEmail)) {
     redirect("/app");

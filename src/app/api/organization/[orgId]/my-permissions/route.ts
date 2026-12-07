@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getUserPermissions, getUserRoleWithSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function GET(
   _req: NextRequest,
@@ -18,7 +19,7 @@ export async function GET(
     }
 
     const user = await currentUser();
-    const email = user?.primaryEmailAddress?.emailAddress || undefined;
+    const email = userEmailOf(user) || undefined;
 
     const role = await getUserRoleWithSuperAdmin(userId, orgId, email);
     const permissions = await getUserPermissions(userId, orgId, email);

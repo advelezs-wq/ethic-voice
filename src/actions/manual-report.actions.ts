@@ -1,5 +1,6 @@
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -13,11 +14,12 @@ import {
   type CreateManualReportData,
 } from "@/modules/app/lib/schemas/manual-report";
 import { userHasPermission } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 /**
  * Create a manual report from dashboard (phone, WhatsApp, etc.)
  */
-export async function createManualReport(
+async function createManualReportImpl(
   organizationId: string,
   rawData: CreateManualReportData
 ) {
@@ -28,7 +30,7 @@ export async function createManualReport(
     throw new Error("No autorizado");
   }
 
-  const userEmail = user.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const canManageOrganization = await userHasPermission(
     userId,
     organizationId,
@@ -133,7 +135,7 @@ export async function createManualReport(
           action: "CREATED_MANUALLY",
           details: {
             channelType: data.channelType,
-            createdBy: user.emailAddresses[0]?.emailAddress || "Admin",
+            createdBy: userEmailOf(user) || "Admin",
             isAnonymous: data.isAnonymous,
             priority: data.priority,
             irregularityType: data.irregularityType,
@@ -142,7 +144,7 @@ export async function createManualReport(
           userId,
           userName:
             `${user.firstName || ""} ${user.lastName || ""}`.trim() ||
-            user.emailAddresses[0]?.emailAddress ||
+            userEmailOf(user) ||
             "Admin",
         },
       });
@@ -155,13 +157,13 @@ export async function createManualReport(
             action: "ADMIN_NOTES_ADDED",
             details: {
               notes: data.adminNotes,
-              addedBy: user.emailAddresses[0]?.emailAddress || "Admin",
+              addedBy: userEmailOf(user) || "Admin",
               isInternal: true,
             },
             userId,
             userName:
               `${user.firstName || ""} ${user.lastName || ""}`.trim() ||
-              user.emailAddresses[0]?.emailAddress ||
+              userEmailOf(user) ||
               "Admin",
           },
         });
@@ -259,10 +261,9 @@ Fecha de envío: ${new Date().toLocaleString()}`;
       userId,
       error,
     });
-    if (error instanceof Error) {
-      throw new Error(error.message);
-    }
-    throw new Error("Error al crear el reporte manual");
+    // Rethrow as-is: safeAction turns ZodError/Prisma errors into readable
+    // Spanish messages (wrapping them in a plain Error leaked raw JSON).
+    throw error;
   }
 }
 
@@ -295,3 +296,6 @@ export async function getIrregularityTypes() {
     { key: "other", label: "Otro" },
   ];
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const createManualReport = safeAction("createManualReport", createManualReportImpl);

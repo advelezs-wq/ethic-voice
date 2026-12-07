@@ -14,6 +14,7 @@ import {
 import { escalateReport } from "@/actions/report-assignments.actions";
 import { useSafeToast } from "../../hooks/useSafeToast";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface EscalateCaseModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -47,11 +48,11 @@ export function EscalateCaseModal({
     }
     setIsSubmitting(true);
     try {
-      await escalateReport(reportId, {
+      await unwrap(escalateReport(reportId, {
         reason,
         escalatedToName,
         escalatedToEmail: escalatedToEmail || undefined,
-      });
+      }));
       showSuccess("Caso escalado exitosamente");
       onSuccess?.();
       handleClose();

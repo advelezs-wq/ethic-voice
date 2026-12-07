@@ -15,6 +15,7 @@ import {
 import { UserRole } from "@/types/auth.types";
 import { cookies } from "next/headers";
 import prisma from "@/modules/prisma/lib/prisma";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 interface ReportsPageProps {
   searchParams: Promise<{
@@ -52,7 +53,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
 
   // Get user details and role
   const clerkUser = await currentUser();
-  const userEmail = clerkUser?.emailAddresses[0]?.emailAddress;
+  const userEmail = userEmailOf(clerkUser);
   const isSuperAdmin = userEmail ? checkSuperAdmin(userEmail) : false;
   const orgId = await resolveOrgId();
   const jar = await cookies();

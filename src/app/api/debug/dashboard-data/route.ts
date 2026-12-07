@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function GET(request: NextRequest) {
   try {
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
       }),
       currentUser(),
     ]);
-    const userEmail = user?.primaryEmailAddress?.emailAddress;
+    const userEmail = userEmailOf(user);
     const isSuper = Boolean(userEmail && isSuperAdmin(userEmail));
     if (!membership && !isSuper) {
       return NextResponse.json({ error: "No autorizado" }, { status: 403 });

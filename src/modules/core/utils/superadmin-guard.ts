@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 /** Verifica sesión de superadmin. Devuelve el userId o una respuesta 401/403. */
 export async function requireSuperAdmin(): Promise<
@@ -11,7 +12,7 @@ export async function requireSuperAdmin(): Promise<
     return { ok: false, response: NextResponse.json({ error: "Sesión no iniciada" }, { status: 401 }) };
   }
   const user = await currentUser();
-  const email = user?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(user) || "";
   if (!isSuperAdmin(email)) {
     return { ok: false, response: NextResponse.json({ error: "Solo el superadmin puede hacer esto" }, { status: 403 }) };
   }

@@ -6,6 +6,7 @@ import {
   uploadReportAttachment,
 } from "@/actions/reports.actions";
 
+import { unwrap } from "@/lib/actions/action-result";
 export function useReportAttachments(reportId: number) {
   const { user } = useUser();
   const [attachments, setAttachments] = useState<ReportAttachment[]>([]);
@@ -15,7 +16,7 @@ export function useReportAttachments(reportId: number) {
   useEffect(() => {
     const fetchAttachments = async () => {
       try {
-        const attachmentsData = await getReportAttachments(reportId);
+        const attachmentsData = await unwrap(getReportAttachments(reportId));
         setAttachments(attachmentsData);
       } catch (err) {
         console.error("Error loading attachments:", err);
@@ -34,7 +35,7 @@ export function useReportAttachments(reportId: number) {
 
     setIsUploading(true);
     try {
-      const newAttachment = await uploadReportAttachment(reportId, file);
+      const newAttachment = await unwrap(uploadReportAttachment(reportId, file));
       setAttachments((prev) => [...prev, newAttachment]);
       return newAttachment;
     } catch (err) {

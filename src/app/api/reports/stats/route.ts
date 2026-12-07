@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { getReportsStats } from "@/actions/reports-stats";
 import { getUserPermissions } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function GET(request: NextRequest) {
   try {
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
     const permissions = await getUserPermissions(
       userId,
       orgId,
-      user?.primaryEmailAddress?.emailAddress
+      userEmailOf(user)
     );
 
     if (!permissions.canViewAllReports && !permissions.canViewAssignedReports) {

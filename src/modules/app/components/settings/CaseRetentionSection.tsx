@@ -11,6 +11,7 @@ import {
 import { useSafeToast } from "../../hooks/useSafeToast";
 import Link from "next/link";
 
+import { unwrap } from "@/lib/actions/action-result";
 export function CaseRetentionSection() {
   const { showSuccess, showError } = useSafeToast();
   const [isLoading, setIsLoading] = useState(true);
@@ -23,8 +24,8 @@ export function CaseRetentionSection() {
     (async () => {
       try {
         const [policy, pendingCases] = await Promise.all([
-          getCaseRetentionPolicy(),
-          getCasesPendingRetentionReview(),
+          unwrap(getCaseRetentionPolicy()),
+          unwrap(getCasesPendingRetentionReview()),
         ]);
         setDays(policy.caseRetentionDays ? String(policy.caseRetentionDays) : "");
         setAutoDelete(policy.autoDeleteOnRetentionExpiry);
@@ -46,10 +47,10 @@ export function CaseRetentionSection() {
     }
     setIsSaving(true);
     try {
-      await updateCaseRetentionPolicy({
+      await unwrap(updateCaseRetentionPolicy({
         caseRetentionDays: parsed,
         autoDeleteOnRetentionExpiry: autoDelete,
-      });
+      }));
       showSuccess("Política de retención actualizada");
     } catch (e) {
       showError(e instanceof Error ? e.message : "No se pudo guardar");

@@ -14,6 +14,7 @@ import { Alert } from "@heroui/alert";
 import { CustomOrganizationManagement } from "./CustomOrganizationManagement";
 import { BillingManager } from "../subscription/BillingManager";
 
+import { unwrap } from "@/lib/actions/action-result";
 export function RoleBasedOrganizationView() {
   const { permissions, isSuperAdmin } = useUserRole();
   const { currentOrganization } = useOrganization();
@@ -25,7 +26,7 @@ export function RoleBasedOrganizationView() {
 
     try {
       setLoading(true);
-      const data = await getDepartmentsWithStats(currentOrganization.id);
+      const data = await unwrap(getDepartmentsWithStats(currentOrganization.id));
       setDepartments(data);
     } catch (error) {
       console.error("Error loading departments:", error);

@@ -6,6 +6,7 @@ import { getUserPermissions } from "@/modules/core/utils/permissions";
 import { getOrganizationPlanInfo } from "@/modules/core/utils/subscription.utils";
 import { getPlanPermissions, PlanType } from "@/types/subscription.types";
 import { Prisma } from "@prisma/client";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 interface OrganizationSettingsUpdate {
   theme?: string;
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
     const permissions = await getUserPermissions(
       userId,
       organizationId,
-      user?.primaryEmailAddress?.emailAddress
+      userEmailOf(user)
     );
     if (!permissions.canManageOrganization) {
       return NextResponse.json(

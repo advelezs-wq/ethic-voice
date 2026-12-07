@@ -4,6 +4,7 @@ import prisma from "@/modules/prisma/lib/prisma";
 import { TeamMembersView } from "@/modules/app/components/dashboard/admin/TeamMembersView";
 import { resolveOrgId } from "@/modules/core/utils/org-resolver";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export default async function TeamPage() {
   const { userId } = await auth();
@@ -26,7 +27,7 @@ export default async function TeamPage() {
     redirect("/app/onboarding");
   }
 
-  const userEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(await currentUser());
   if (userEmail && isSuperAdmin(userEmail)) {
     return <TeamMembersView organizationId={orgId} />;
   }

@@ -4,6 +4,7 @@ import { cn } from "@heroui/react";
 import React, { useState, useEffect, useRef } from "react";
 import { searchMentionCandidates } from "@/actions/chat.actions";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface MentionAutocompleteProps {
   reportId: number;
   value: string;
@@ -51,7 +52,7 @@ export function MentionAutocomplete({
     let cancelled = false;
     const timeoutId = setTimeout(async () => {
       try {
-        const results = await searchMentionCandidates(reportId, searchTerm);
+        const results = await unwrap(searchMentionCandidates(reportId, searchTerm));
         if (!cancelled) {
           setSuggestions(results);
           setSelectedIndex(0);

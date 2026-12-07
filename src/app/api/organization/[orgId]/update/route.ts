@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth, currentUser, clerkClient, createClerkClient } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // ✅ Helper function to get Clerk client safely
 async function getClerkClient() {
@@ -69,7 +70,7 @@ export async function POST(
       }),
       currentUser(),
     ]);
-    const requesterEmail = requesterClerkUser?.primaryEmailAddress?.emailAddress;
+    const requesterEmail = userEmailOf(requesterClerkUser);
     const requesterIsSuperAdmin = Boolean(requesterEmail && isSuperAdmin(requesterEmail));
     if (!requesterIsSuperAdmin && (!requesterMembership || requesterMembership.role !== "ADMIN")) {
       return NextResponse.json(

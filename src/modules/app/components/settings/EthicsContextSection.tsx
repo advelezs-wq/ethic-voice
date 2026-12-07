@@ -27,6 +27,7 @@ import {
   SpecialCriterion,
 } from "@/modules/app/lib/schemas/ethics-context";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface EthicsContextSectionProps {
   organizationId: string;
 }
@@ -72,8 +73,8 @@ export function EthicsContextSection({
     setLoading(true);
     try {
       const [context, docs] = await Promise.all([
-        getEthicalContext(organizationId),
-        listEthicalDocuments(organizationId),
+        unwrap(getEthicalContext(organizationId)),
+        unwrap(listEthicalDocuments(organizationId)),
       ]);
       setBusinessContext(context?.businessContext || "");
       setGovernance(
@@ -109,11 +110,11 @@ export function EthicsContextSection({
   const saveContext = async () => {
     setSaving(true);
     try {
-      await upsertEthicalContext(organizationId, {
+      await unwrap(upsertEthicalContext(organizationId, {
         businessContext,
         governanceStructure: governance,
         specialCriteria: criteria,
-      });
+      }));
       addToast({
         title: "Contexto ético guardado",
         description: "Los cambios se aplicarán a las próximas denuncias que analice la IA",
@@ -174,7 +175,7 @@ export function EthicsContextSection({
 
   const toggleDocument = async (doc: DocumentRow) => {
     try {
-      await setEthicalDocumentActive(organizationId, doc.id, !doc.isActive);
+      await unwrap(setEthicalDocumentActive(organizationId, doc.id, !doc.isActive));
       await load();
     } catch (error) {
       addToast({
@@ -188,7 +189,7 @@ export function EthicsContextSection({
 
   const removeDocument = async (doc: DocumentRow) => {
     try {
-      await deleteEthicalDocument(organizationId, doc.id);
+      await unwrap(deleteEthicalDocument(organizationId, doc.id));
       addToast({
         title: "Documento eliminado",
         color: "success",

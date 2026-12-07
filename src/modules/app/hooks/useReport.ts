@@ -9,6 +9,7 @@ import {
   updateReportProcessedAt,
   updateReportStatus,
 } from "@/actions/reports.actions";
+import { unwrap } from "@/lib/actions/action-result";
 
 export function useReport(reportId: number) {
   const { user } = useUser();
@@ -24,16 +25,15 @@ export function useReport(reportId: number) {
       try {
         setIsLoading(true);
         setError(null);
-        const reportData = await getReport(reportId);
+        const reportData = await unwrap(getReport(reportId));
         setReport(reportData);
 
         const parsed = parseReportContent(reportData.content);
         setParsedContent(parsed);
       } catch (err) {
         const errorMessage =
-          err instanceof Error ? err.message : "Error loading report";
+          err instanceof Error ? err.message : "No se pudo cargar la denuncia";
         setError(errorMessage);
-        throw err; // Re-throw to be caught by the component
       } finally {
         setIsLoading(false);
       }
@@ -46,19 +46,19 @@ export function useReport(reportId: number) {
 
   const updateProcessedAt = async () => {
     if (!report || !user) {
-      throw new Error("Report or user not available");
+      throw new Error("La denuncia aún no termina de cargar. Intenta de nuevo.");
     }
 
     const currentDate = new Date();
 
     try {
-      await updateReportProcessedAt(reportId, currentDate);
+      await unwrap(updateReportProcessedAt(reportId, currentDate));
       setReport((prev) =>
         prev ? { ...prev, processedAt: currentDate.toISOString() } : null
       );
     } catch (err) {
       const errorMessage =
-        err instanceof Error ? err.message : "Error updating processed date";
+        err instanceof Error ? err.message : "No se pudo actualizar la fecha de procesamiento";
       setError(errorMessage);
       throw err; // Re-throw to be caught by the component
     }
@@ -66,17 +66,17 @@ export function useReport(reportId: number) {
 
   const updateStatus = async (newStatus: string) => {
     if (!report || !user) {
-      throw new Error("Report or user not available");
+      throw new Error("La denuncia aún no termina de cargar. Intenta de nuevo.");
     }
 
     try {
-      await updateReportStatus(reportId, newStatus as any);
+      await unwrap(updateReportStatus(reportId, newStatus as any));
       setReport((prev) =>
         prev ? { ...prev, status: newStatus as any } : null
       );
     } catch (err) {
       const errorMessage =
-        err instanceof Error ? err.message : "Error updating status";
+        err instanceof Error ? err.message : "No se pudo cambiar el estado";
       setError(errorMessage);
       throw err; // Re-throw to be caught by the component
     }
@@ -84,17 +84,17 @@ export function useReport(reportId: number) {
 
   const updatePriority = async (newPriority: string) => {
     if (!report || !user) {
-      throw new Error("Report or user not available");
+      throw new Error("La denuncia aún no termina de cargar. Intenta de nuevo.");
     }
 
     try {
-      await updateReportPriority(reportId, newPriority);
+      await unwrap(updateReportPriority(reportId, newPriority));
       setReport((prev) =>
         prev ? { ...prev, priority: newPriority as any } : null
       );
     } catch (err) {
       const errorMessage =
-        err instanceof Error ? err.message : "Error updating priority";
+        err instanceof Error ? err.message : "No se pudo cambiar la prioridad";
       setError(errorMessage);
       throw err; // Re-throw to be caught by the component
     }

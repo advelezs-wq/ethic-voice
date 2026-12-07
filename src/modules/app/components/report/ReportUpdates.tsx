@@ -28,6 +28,7 @@ import {
   Tooltip,
 } from "@heroui/react";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface ReportUpdatesProps {
   reportId: number;
   report: FormSubmission;
@@ -90,7 +91,7 @@ export const ReportUpdates: React.FC<ReportUpdatesProps> = ({ reportId, report }
   const loadUpdates = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await getReportUpdates(reportId);
+      const data = await unwrap(getReportUpdates(reportId));
       /* ReportUpdates tab only shows root-level (non-task) updates */
       setUpdates(data.filter((u: any) => !u.parentId));
     } catch {
@@ -139,23 +140,23 @@ export const ReportUpdates: React.FC<ReportUpdatesProps> = ({ reportId, report }
     setIsSaving(true);
     try {
       if (editingUpdate) {
-        await updateReportUpdate(editingUpdate.id, {
+        await unwrap(updateReportUpdate(editingUpdate.id, {
           title: form.title.trim(),
           description: form.description.trim(),
           priority: form.priority,
           status: form.status || "pending",
           dueDate: form.dueDate || undefined,
           assignedTo: form.assignedTo || undefined,
-        });
+        }));
         showSuccess("Actualización guardada");
       } else {
-        await createReportUpdate(reportId, {
+        await unwrap(createReportUpdate(reportId, {
           title: form.title.trim(),
           description: form.description.trim(),
           priority: form.priority,
           dueDate: form.dueDate || undefined,
           assignedTo: form.assignedTo || undefined,
-        });
+        }));
         showSuccess("Actualización creada");
       }
       formDisc.onClose();
@@ -173,7 +174,7 @@ export const ReportUpdates: React.FC<ReportUpdatesProps> = ({ reportId, report }
     if (!u) return;
     setIsSaving(true);
     try {
-      await updateReportUpdate(id, {
+      await unwrap(updateReportUpdate(id, {
         title: u.title,
         description: u.description,
         priority: (u.priority as UpdatePriority) || "medium",
@@ -182,7 +183,7 @@ export const ReportUpdates: React.FC<ReportUpdatesProps> = ({ reportId, report }
           ? new Date(u.dueDate).toISOString().slice(0, 10)
           : undefined,
         assignedTo: u.assignedTo || undefined,
-      });
+      }));
       await loadUpdates();
     } catch (e: any) {
       showError(e?.message || "No se pudo cambiar el estado");
@@ -201,7 +202,7 @@ export const ReportUpdates: React.FC<ReportUpdatesProps> = ({ reportId, report }
     if (!deleteTarget) return;
     setIsSaving(true);
     try {
-      await deleteReportUpdate(deleteTarget.id);
+      await unwrap(deleteReportUpdate(deleteTarget.id));
       showSuccess("Actualización eliminada");
       deleteDisc.onClose();
       await loadUpdates();

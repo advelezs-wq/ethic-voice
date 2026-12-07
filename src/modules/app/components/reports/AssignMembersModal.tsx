@@ -27,6 +27,7 @@ import { Department } from "@/types/department.types";
 import { useSafeToast } from "../../hooks/useSafeToast";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface AssignMembersModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -104,8 +105,8 @@ export function AssignMembersModal({
     setLoadingMembers(true);
     try {
       const [membersData, departmentsData] = await Promise.all([
-        getAvailableMembersForAssignment(reportId),
-        getDepartments(organizationId),
+        unwrap(getAvailableMembersForAssignment(reportId)),
+        unwrap(getDepartments(organizationId)),
       ]);
 
       setAvailableMembers(membersData as AvailableMember[]);
@@ -148,7 +149,7 @@ export function AssignMembersModal({
         };
       });
 
-      await assignMembersToReport(reportId, membersToAssign);
+      await unwrap(assignMembersToReport(reportId, membersToAssign));
       showSuccess(
         `${selectedMembers.length} investigador(es) asignado(s) exitosamente`
       );
@@ -173,7 +174,7 @@ export function AssignMembersModal({
 
     setRemovingUserId(userId);
     try {
-      await removeAssignmentFromReport(reportId, userId);
+      await unwrap(removeAssignmentFromReport(reportId, userId));
       showSuccess(`${userName} ha sido removido del reporte`);
       // Reload data to update the lists
       await loadData();
@@ -198,13 +199,13 @@ export function AssignMembersModal({
 
     setIsReassigning(true);
     try {
-      await reassignReportMember(
+      await unwrap(reassignReportMember(
         reportId,
         reassigningFrom.userId,
         target.userId,
         target.userName,
         reassignReason
-      );
+      ));
       showSuccess(`Caso reasignado a ${target.userName}`);
       setReassigningFrom(null);
       setReassignToId("");

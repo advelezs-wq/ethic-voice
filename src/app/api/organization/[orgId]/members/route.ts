@@ -6,6 +6,7 @@ import { getAvailableMembersForAssignment } from "@/actions/report-assignments.a
 import { getOrganizationPlanInfo } from "@/modules/core/utils/subscription.utils";
 import { PLAN_CONFIGS, PlanType } from "@/types/subscription.types";
 import { recalculateOrganizationSeatUsage } from "@/modules/core/utils/subscription.utils";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function GET(
   req: NextRequest,
@@ -37,7 +38,7 @@ export async function GET(
       }),
       currentUser(),
     ]);
-    const requesterEmail = requesterClerkUser?.primaryEmailAddress?.emailAddress;
+    const requesterEmail = userEmailOf(requesterClerkUser);
     const requesterIsSuperAdmin = Boolean(
       requesterEmail && isSuperAdmin(requesterEmail)
     );
@@ -143,7 +144,7 @@ export async function PATCH(
     // no membership row in most orgs, so gating this behind
     // requesterMembership existing (as before) locked superadmins out of
     // orgs they don't personally belong to.
-    const requesterEmail = requesterClerkUser?.primaryEmailAddress?.emailAddress;
+    const requesterEmail = userEmailOf(requesterClerkUser);
     const requesterIsSuperAdmin = Boolean(
       requesterEmail && isSuperAdmin(requesterEmail)
     );

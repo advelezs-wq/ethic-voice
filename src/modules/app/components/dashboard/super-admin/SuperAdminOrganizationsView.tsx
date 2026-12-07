@@ -8,6 +8,7 @@ import { getAllOrganizationsStats } from "@/actions/superadmin.actions";
 import { SystemStats } from "./SystemStats";
 import { OrganizationCard } from "./OrganizationCard";
 
+import { unwrap } from "@/lib/actions/action-result";
 export function SuperAdminOrganizationsView() {
   const [organizations, setOrganizations] = useState<any[]>([]);
   const [systemStats, setSystemStats] = useState<any>(null);
@@ -19,7 +20,7 @@ export function SuperAdminOrganizationsView() {
 
   async function loadData() {
     try {
-      const data = await getAllOrganizationsStats();
+      const data = await unwrap(getAllOrganizationsStats());
       setOrganizations(data.organizations);
       setSystemStats(data.systemStats);
     } catch (error) {

@@ -4,12 +4,13 @@ import prisma from "@/modules/prisma/lib/prisma";
 import { resolveOrgId } from "@/modules/core/utils/org-resolver";
 import { ClientAdminError } from "@/modules/app/services/client-admin.service";
 import { WompiError } from "@/modules/app/services/wompi.service";
+import { primaryEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function billingUser() {
   const { userId } = await auth();
   if (!userId) return null;
   const u = await currentUser();
-  return { userId, email: u?.primaryEmailAddress?.emailAddress || u?.emailAddresses?.[0]?.emailAddress || "" };
+  return { userId, email: primaryEmailOf(u) || "" };
 }
 
 /** Organización activa del usuario y su rol en ella. */

@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SuperAdminBlogList } from "@/modules/blog/components/SuperAdminBlogList";
 import { SuperAdminPanelShell } from "@/modules/app/components/dashboard/super-admin/SuperAdminPanelShell";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export default async function SuperAdminBlogPage() {
   const user = await currentUser();
-  const email = user?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(user) || "";
   if (!email || !isSuperAdmin(email)) redirect("/app");
 
   return (

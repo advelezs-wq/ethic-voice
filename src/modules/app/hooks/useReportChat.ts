@@ -12,6 +12,17 @@ import {
 import { useIntersectionObserver } from "./useIntersectionObserver";
 import { pusherClient } from "../lib/pusher";
 
+import { unwrap } from "@/lib/actions/action-result";
+import { addToast } from "@/modules/core/utils/safe-toast";
+
+function notifyChatError(title: string, err: unknown) {
+  addToast({
+    title,
+    description: err instanceof Error && err.message ? err.message : "Intenta de nuevo.",
+    color: "danger",
+  });
+}
+import { primaryEmailOf } from "@/modules/core/utils/super-admin";
 interface UseReportChatOptions {
   reportId: number;
   includeInternal?: boolean;
@@ -61,9 +72,9 @@ export function useReportChat({
       setIsLoading(true);
       setError(null);
       const { messages: loadedMessages, hasMore: moreAvailable } =
-        await getReportMessages(reportId, {
+        await unwrap(getReportMessages(reportId, {
           includeInternal,
-        });
+        }));
       setMessages(loadedMessages);
       setHasMore(moreAvailable);
     } catch (err) {
@@ -81,10 +92,10 @@ export function useReportChat({
       setIsLoadingMore(true);
       const oldestMessage = messages[0];
       const { messages: olderMessages, hasMore: moreAvailable } =
-        await getReportMessages(reportId, {
+        await unwrap(getReportMessages(reportId, {
           includeInternal,
           cursor: oldestMessage.id,
-        });
+        }));
       setMessages((prev) => [...olderMessages, ...prev]);
       setHasMore(moreAvailable);
     } catch (err) {
@@ -220,7 +231,7 @@ export function useReportChat({
         .map((msg) => msg.id);
 
       if (unreadMessages.length > 0) {
-        markAsRead(unreadMessages).catch(console.error);
+        unwrap(markAsRead(unreadMessages)).catch(console.error);
       }
     }, 1000);
 
@@ -251,7 +262,7 @@ export function useReportChat({
         updatedAt: new Date().toISOString(),
         authorId: user.id,
         authorName: user.fullName || "Unknown User",
-        authorEmail: user.emailAddresses[0]?.emailAddress,
+        authorEmail: primaryEmailOf(user),
         isInternal: options?.isInternal || false,
         isEdited: false,
         parentId: options?.parentId,
@@ -268,7 +279,7 @@ export function useReportChat({
 
       try {
         // Send the actual message
-        await sendMessage(reportId, content, options);
+        await unwrap(sendMessage(reportId, content, options));
 
         // Remove optimistic message
         setOptimisticMessages((prev) =>
@@ -280,11 +291,12 @@ export function useReportChat({
         // Mark optimistic message as failed
         setOptimisticMessages((prev) =>
           prev.map((msg) =>
-            msg.tempId === tempId ? { ...msg, error: "Failed to send" } : msg
+            msg.tempId === tempId ? { ...msg, error: "No se envió" } : msg
           )
         );
 
         console.error("Error sending message:", err);
+        notifyChatError("No se pudo enviar el mensaje", err);
         throw err;
       }
     },
@@ -313,14 +325,14 @@ export function useReportChat({
       );
 
       try {
-        await editMessage(messageId, newContent);
+        await unwrap(editMessage(messageId, newContent));
       } catch (err) {
         // Rollback on error
         setMessages((prev) =>
           prev.map((msg) => (msg.id === messageId ? originalMessage : msg))
         );
         console.error("Error editing message:", err);
-        throw err;
+        notifyChatError("No se pudo editar el mensaje", err);
       }
     },
     [user, messages]
@@ -337,7 +349,7 @@ export function useReportChat({
       setMessages((prev) => prev.filter((msg) => msg.id !== messageId));
 
       try {
-        await deleteMessage(messageId);
+        await unwrap(deleteMessage(messageId));
       } catch (err) {
         // Rollback on error
         setMessages((prev) => {
@@ -354,7 +366,7 @@ export function useReportChat({
           return newMessages;
         });
         console.error("Error deleting message:", err);
-        throw err;
+        notifyChatError("No se pudo eliminar el mensaje", err);
       }
     },
     [user, messages]
@@ -365,11 +377,11 @@ export function useReportChat({
       if (!user) return;
 
       try {
-        await toggleReaction(messageId, emoji);
+        await unwrap(toggleReaction(messageId, emoji));
         // Reactions will be updated via real-time update
       } catch (err) {
         console.error("Error toggling reaction:", err);
-        throw err;
+        notifyChatError("No se pudo registrar la reacción", err);
       }
     },
     [user]

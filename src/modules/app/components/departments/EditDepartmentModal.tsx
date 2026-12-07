@@ -14,6 +14,7 @@ import { updateDepartment } from "@/actions/department.actions";
 import { DepartmentWithStats } from "@/types/department.types";
 import { addToast } from "@/modules/core/utils/safe-toast";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface EditDepartmentModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -53,9 +54,9 @@ export function EditDepartmentModal({
 
     setLoading(true);
     try {
-      await updateDepartment(department.id, {
+      await unwrap(updateDepartment(department.id, {
         name: name.trim(),
-      });
+      }));
       addToast({
         title: "Departamento actualizado exitosamente",
         color: "success",

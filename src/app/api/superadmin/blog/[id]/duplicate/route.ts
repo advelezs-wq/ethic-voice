@@ -4,6 +4,7 @@ import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { ensureUniqueBlogSlug } from "@/lib/blog/ensureUniqueSlug";
 import { BlogPostStatus } from "@prisma/client";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 async function requireSuperAdmin() {
   const { userId } = await auth();
@@ -12,7 +13,7 @@ async function requireSuperAdmin() {
       error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     };
   const me = await currentUser();
-  const email = me?.emailAddresses?.[0]?.emailAddress || "";
+  const email = userEmailOf(me) || "";
   if (!email || !isSuperAdmin(email)) {
     return {
       error: NextResponse.json({ error: "Forbidden" }, { status: 403 }),

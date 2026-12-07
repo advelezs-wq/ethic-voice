@@ -1,5 +1,6 @@
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { formSchema, formSchemaType } from "@/modules/forms/lib/schemas/form";
 import prisma from "@/modules/prisma/lib/prisma";
 import { auth, currentUser } from "@clerk/nextjs/server";
@@ -77,7 +78,7 @@ export async function GetFormStats() {
   };
 }
 
-export async function CreateForm(data: formSchemaType) {
+async function CreateFormImpl(data: formSchemaType) {
   const validation = formSchema.safeParse(data);
 
   if (!validation.success) {
@@ -160,7 +161,7 @@ export async function GetFormById(id: number) {
   });
 }
 
-export async function UpdateFormContent(id: number, jsonContent: string) {
+async function UpdateFormContentImpl(id: number, jsonContent: string) {
   const orgId = await resolveOrgId();
   if (!orgId) {
     throw new Error("No autorizado");
@@ -177,7 +178,7 @@ export async function UpdateFormContent(id: number, jsonContent: string) {
   });
 }
 
-export async function PublishForm(id: number) {
+async function PublishFormImpl(id: number) {
   const orgId = await resolveOrgId();
   if (!orgId) {
     throw new Error("No autorizado");
@@ -211,7 +212,7 @@ export async function GetFormContentById(formUrl: string) {
   });
 }
 
-export async function SubmitForm(formUrl: string, content: string) {
+async function SubmitFormImpl(formUrl: string, content: string) {
   // First, get the form with its organization relation
   const form = await prisma.form.findUnique({
     where: {
@@ -264,3 +265,9 @@ export async function GetFormWithSubmissions(id: number) {
     },
   });
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const CreateForm = safeAction("CreateForm", CreateFormImpl);
+export const SubmitForm = safeAction("SubmitForm", SubmitFormImpl);
+export const PublishForm = safeAction("PublishForm", PublishFormImpl);
+export const UpdateFormContent = safeAction("UpdateFormContent", UpdateFormContentImpl);

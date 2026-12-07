@@ -1,5 +1,6 @@
 import { currentUser } from "@clerk/nextjs/server";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // Shared authentication for internal/cron-triggered admin endpoints
 // (/api/admin/*, /api/digest/*, /api/ai/requeue/*).
@@ -55,6 +56,6 @@ export async function verifyCronAdminOrSuperAdmin(
   request: Request
 ): Promise<boolean> {
   if (verifyCronOrAdminRequest(request)) return true;
-  const email = (await currentUser())?.primaryEmailAddress?.emailAddress;
+  const email = userEmailOf(await currentUser());
   return Boolean(email && isSuperAdmin(email));
 }

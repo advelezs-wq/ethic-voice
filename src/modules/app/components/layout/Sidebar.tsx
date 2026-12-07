@@ -9,6 +9,7 @@ import { Logo, LogoMark } from "@/modules/brand/components/Logo";
 import { SidebarItem } from "./SidebarItem";
 import { useSidebar } from "../../context/SidebarContext";
 import { useUserRole } from "@/modules/core/hooks/useUserRole";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export const Sidebar: React.FC = () => {
   const pathname = usePathname();
@@ -384,7 +385,7 @@ export const Sidebar: React.FC = () => {
                   {user?.fullName || "Usuario"}
                 </p>
                 <p className="truncate text-xs text-white/45">
-                  {user?.emailAddresses[0]?.emailAddress}
+                  {userEmailOf(user)}
                 </p>
               </div>
             )}

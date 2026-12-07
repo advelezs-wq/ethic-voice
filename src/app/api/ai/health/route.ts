@@ -4,6 +4,7 @@ import prisma from "@/modules/prisma/lib/prisma";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
 import { NextResponse } from "next/server";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 // CRITICAL: this destructured Clerk's own `orgId` from auth() — this app
 // doesn't use Clerk Organizations, so that's always undefined for every
@@ -21,7 +22,7 @@ export async function GET() {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
-    const requesterEmail = (await currentUser())?.primaryEmailAddress?.emailAddress;
+    const requesterEmail = userEmailOf(await currentUser());
     if (!requesterEmail || !isSuperAdmin(requesterEmail)) {
       return NextResponse.json({ error: "No autorizado" }, { status: 403 });
     }

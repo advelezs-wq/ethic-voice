@@ -13,6 +13,7 @@ import {
 import { setLegalHold } from "@/actions/reports.actions";
 import { useSafeToast } from "../../hooks/useSafeToast";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface LegalHoldModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -40,7 +41,7 @@ export function LegalHoldModal({
   const handleConfirm = async () => {
     setIsSubmitting(true);
     try {
-      await setLegalHold(reportId, !currentlyOnHold, reason);
+      await unwrap(setLegalHold(reportId, !currentlyOnHold, reason));
       showSuccess(
         currentlyOnHold
           ? "Retención legal retirada: el caso vuelve a la política de conservación normal"

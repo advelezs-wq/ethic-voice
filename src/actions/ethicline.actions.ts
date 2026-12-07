@@ -1,8 +1,10 @@
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import prisma from "@/modules/prisma/lib/prisma";
 import { isSuperAdmin } from "@/modules/core/utils/permissions";
+import { userEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function getActiveOrganizations() {
   try {
@@ -30,7 +32,7 @@ export async function getActiveOrganizations() {
 // solo organizaciones que coincidan con una búsqueda de al menos 3
 // caracteres, para no exponer la lista de clientes de EthicVoice a
 // cualquier visitante anónimo.
-export async function searchOrganizationsPublic(query: string) {
+async function searchOrganizationsPublicImpl(query: string) {
   const trimmed = (query || "").trim();
   if (trimmed.length < 3) return [];
 
@@ -73,7 +75,7 @@ export async function getOrganizationAnalytics(orgId: string) {
     }),
     currentUser(),
   ]);
-  const userEmail = user?.primaryEmailAddress?.emailAddress;
+  const userEmail = userEmailOf(user);
   const isSuper = Boolean(userEmail && isSuperAdmin(userEmail));
   if (!membership && !isSuper) {
     throw new Error("No autorizado");
@@ -136,3 +138,6 @@ export async function getOrganizationAnalytics(orgId: string) {
     throw new Error("Failed to fetch analytics");
   }
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const searchOrganizationsPublic = safeAction("searchOrganizationsPublic", searchOrganizationsPublicImpl);

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/modules/prisma/lib/prisma';
 import { clerkClient } from '@clerk/nextjs/server';
+import { primaryEmailOf } from "@/modules/core/utils/super-admin";
 
 export async function GET() {
   try {
@@ -34,7 +35,7 @@ export async function GET() {
         const user = await clerk.users.getUser(userSetting.userId);
         sampleUserEmails.push({
           userId: userSetting.userId,
-          email: user.emailAddresses[0]?.emailAddress || 'No email',
+          email: primaryEmailOf(user) || 'No email',
           firstName: user.firstName,
           lastName: user.lastName
         });

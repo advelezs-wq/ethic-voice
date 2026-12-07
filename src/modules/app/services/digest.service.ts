@@ -1,5 +1,6 @@
 import prisma from '@/modules/prisma/lib/prisma';
 import { Resend } from 'resend';
+import { primaryEmailOf } from "@/modules/core/utils/super-admin";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -232,7 +233,7 @@ export class DigestService {
       const clerk = await clerkClient();
       const user = await clerk.users.getUser(userId);
       
-      const email = user.emailAddresses[0]?.emailAddress;
+      const email = primaryEmailOf(user);
       if (email) {
         console.log(`✅ Found email for user ${userId}: ${email}`);
         return email;

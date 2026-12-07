@@ -14,6 +14,7 @@ import {
   type PublicChatMessage,
 } from "@/actions/public-chat.actions";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface PublicReportChatProps {
   reportId: number;
   trackingCode: string;
@@ -59,7 +60,7 @@ export function PublicReportChat({ reportId, trackingCode }: PublicReportChatPro
       try {
         setIsLoading(true);
         const { messages: loaded, canReply: replyAllowed } =
-          await getPublicReportMessages(trackingCode);
+          await unwrap(getPublicReportMessages(trackingCode));
         if (cancelled) return;
 
         let lastSeenId = 0;
@@ -149,15 +150,15 @@ export function PublicReportChat({ reportId, trackingCode }: PublicReportChatPro
       if (file) {
         const formData = new FormData();
         formData.append("file", file);
-        const uploaded = await uploadPublicChatAttachment(trackingCode, formData);
+        const uploaded = await unwrap(uploadPublicChatAttachment(trackingCode, formData));
         attachmentIds = [uploaded.id];
       }
 
-      const sent = await sendPublicReportMessage(
+      const sent = await unwrap(sendPublicReportMessage(
         trackingCode,
         content.trim() || "(archivo adjunto)",
         attachmentIds
-      );
+      ));
 
       setMessages((prev) =>
         prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]

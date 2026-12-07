@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { getAvailableMembersForAssignment } from "@/actions/report-assignments.actions";
 
+import { unwrap } from "@/lib/actions/action-result";
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ orgId: string }> }
@@ -25,10 +26,10 @@ export async function GET(
       );
     }
 
-    const members = await getAvailableMembersForAssignment(
+    const members = await unwrap(getAvailableMembersForAssignment(
       reportId,
       departmentId
-    );
+    ));
 
     return NextResponse.json({ members });
   } catch (error) {

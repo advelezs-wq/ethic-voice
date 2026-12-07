@@ -1,5 +1,6 @@
 "use server";
 
+import { safeAction } from "@/lib/actions/safe-action";
 import prisma from "@/modules/prisma/lib/prisma";
 import {
   DEPARTMENTS,
@@ -41,7 +42,7 @@ export async function getPositionOptionsForAdmin(orgId: string) {
 // Usado por el formulario público de denuncias. Si la organización nunca
 // configuró su propio catálogo (Starter, o Grow/Grow Pro que aún no abrió la
 // sección), cae de vuelta a la lista global por defecto — nunca queda vacío.
-export async function getPublicAreaOptions(orgId: string): Promise<string[]> {
+async function getPublicAreaOptionsImpl(orgId: string): Promise<string[]> {
   const rows = await prisma.organizationAreaOption.findMany({
     where: { orgId, isActive: true },
     orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
@@ -50,7 +51,7 @@ export async function getPublicAreaOptions(orgId: string): Promise<string[]> {
   return rows.length > 0 ? rows.map((r) => r.label) : DEPARTMENTS;
 }
 
-export async function getPublicPositionOptions(
+async function getPublicPositionOptionsImpl(
   orgId: string
 ): Promise<string[]> {
   const rows = await prisma.organizationPositionOption.findMany({
@@ -60,3 +61,7 @@ export async function getPublicPositionOptions(
   });
   return rows.length > 0 ? rows.map((r) => r.label) : POSITIONS;
 }
+
+// Browser-facing entry points: never throw, return ActionResult (see src/lib/actions).
+export const getPublicAreaOptions = safeAction("getPublicAreaOptions", getPublicAreaOptionsImpl);
+export const getPublicPositionOptions = safeAction("getPublicPositionOptions", getPublicPositionOptionsImpl);

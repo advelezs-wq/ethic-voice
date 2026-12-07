@@ -9,6 +9,7 @@ import { Button } from "@heroui/react";
 import { addToast } from "@/modules/core/utils/safe-toast";
 import { SubmitForm } from "@/actions/form";
 
+import { unwrap } from "@/lib/actions/action-result";
 export const FormSubmitComponent = ({
   formUrl,
   content,
@@ -61,7 +62,7 @@ export const FormSubmitComponent = ({
 
     try {
       const JsonContent = JSON.stringify(formValues.current);
-      await SubmitForm(formUrl, JsonContent);
+      await unwrap(SubmitForm(formUrl, JsonContent));
       setSubmitted(true);
     } catch {
       addToast({

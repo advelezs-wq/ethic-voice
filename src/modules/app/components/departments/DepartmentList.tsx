@@ -12,6 +12,7 @@ import { CreateDepartmentModal } from "./CreateDepartmentModal";
 import { EditDepartmentModal } from "./EditDepartmentModal";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 
+import { unwrap } from "@/lib/actions/action-result";
 interface DepartmentListProps {
   departments: DepartmentWithStats[];
   onRefresh: () => void;
@@ -48,7 +49,7 @@ export function DepartmentList({
 
     setDeleting(departmentId);
     try {
-      await deleteDepartment(departmentId);
+      await unwrap(deleteDepartment(departmentId));
       addToast({
         title: "Departamento eliminado exitosamente",
         color: "success",
